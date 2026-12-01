@@ -29,7 +29,7 @@ const CATEGORY_OPTIONS = [
   "Khác",
 ];
 const TYPE_OPTIONS = ["Cố định", "Biến đổi", "Phát sinh"];
-const PAYMENT_OPTIONS = ["Chuyển khoản", "Tiền mặt"];
+const PAYMENT_OPTIONS = ["Chuyển khoản", "Tiền mặt", "Trả sau"];
 const STATUS_OPTIONS = ["Đang về", "Tồn kho", "Đã bán", "N/A"];
 
 const EMPTY_FORM = {
@@ -102,6 +102,8 @@ export default function ExpensesPage() {
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
 
@@ -138,13 +140,21 @@ export default function ExpensesPage() {
         [item.expenseName, item.sourceName, item.ecosystem].some((value) =>
           String(value || "").toLocaleLowerCase("vi").includes(keyword),
         );
+
+      // paymentDate dạng YYYY-MM-DD nên so sánh chuỗi được
+      const paid = item.paymentDate ? String(item.paymentDate).slice(0, 10) : "";
+      const matchesDate =
+        (!dateFrom && !dateTo) ||
+        (paid && (!dateFrom || paid >= dateFrom) && (!dateTo || paid <= dateTo));
+
       return (
         matchesSearch &&
+        matchesDate &&
         (!categoryFilter || item.category === categoryFilter) &&
         (!statusFilter || item.status === statusFilter)
       );
     });
-  }, [expenses, search, categoryFilter, statusFilter]);
+  }, [expenses, search, categoryFilter, statusFilter, dateFrom, dateTo]);
 
   if (!user || !isAdmin) {
     return (
@@ -447,7 +457,7 @@ export default function ExpensesPage() {
         <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
           <div className="flex flex-col gap-3 border-b border-slate-100 p-4 lg:flex-row lg:items-center lg:justify-between">
             <h2 className="font-bold text-slate-900">Danh sách khoản chi</h2>
-            <div className="grid gap-2 sm:grid-cols-3">
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
               <div className="relative">
                 <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
                 <input
@@ -469,6 +479,34 @@ export default function ExpensesPage() {
                 options={STATUS_OPTIONS}
                 placeholder="Tất cả tình trạng"
               />
+              <input
+                type="date"
+                value={dateFrom}
+                max={dateTo || undefined}
+                onChange={(event) => setDateFrom(event.target.value)}
+                title="Từ ngày trả tiền"
+                className={inputClass}
+              />
+              <div className="flex gap-2">
+                <input
+                  type="date"
+                  value={dateTo}
+                  min={dateFrom || undefined}
+                  onChange={(event) => setDateTo(event.target.value)}
+                  title="Đến ngày trả tiền"
+                  className={inputClass}
+                />
+                {(dateFrom || dateTo) && (
+                  <button
+                    type="button"
+                    onClick={() => { setDateFrom(""); setDateTo(""); }}
+                    aria-label="Xóa lọc ngày"
+                    className="rounded-xl border border-slate-200 px-3 text-slate-500 hover:bg-slate-50"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                )}
+              </div>
             </div>
           </div>
 
@@ -486,7 +524,7 @@ export default function ExpensesPage() {
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[1150px] text-left text-sm">
+              <table className="w-full min-w-[1250px] text-left text-sm">
                 <thead className="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
                   <tr>
                     <th className="px-4 py-3">Tên chi phí</th>
@@ -495,6 +533,7 @@ export default function ExpensesPage() {
                     <th className="px-4 py-3 text-right">Đơn giá</th>
                     <th className="px-4 py-3 text-right">SL</th>
                     <th className="px-4 py-3 text-right">Tổng chi</th>
+                    <th className="px-4 py-3 text-right">Công nợ</th>
                     <th className="px-4 py-3">Thể loại</th>
                     <th className="px-4 py-3">Thanh toán</th>
                     <th className="px-4 py-3">Tình trạng</th>
@@ -526,13 +565,17 @@ export default function ExpensesPage() {
                         <td className="px-4 py-3.5 text-right font-bold text-slate-900 tabular-nums">
                           {money(expense.totalCost)}
                         </td>
+                        <td className="px-4 py-3.5 text-right tabular-nums">
+                          {payableAmount > 0 ? (
+                            <span className="inline-flex rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700">
+                              {money(payableAmount)}
+                            </span>
+                          ) : (
+                            <span className="text-slate-400">—</span>
+                          )}
+                        </td>
                         <td className="px-4 py-3.5">
                           <span className="block">{expense.expenseType}</span>
-                          {payableAmount > 0 && (
-                            <span className="mt-1 inline-flex rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700 tabular-nums">
-                              Nợ: {money(payableAmount)}
-                            </span>
-                          )}
                         </td>
                         <td className="px-4 py-3.5">
                           <span>{expense.paymentMethod}</span>

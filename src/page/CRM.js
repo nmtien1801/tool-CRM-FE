@@ -61,12 +61,18 @@ export const LABELS = [
     label: "Đã giới thiệu bạn bè",
     color: "bg-teal-50 text-teal-700 border-teal-300",
   },
+  {
+    value: "Từ chối",
+    label: "Từ chối",
+    color: "bg-red-50 text-red-700 border-red-300",
+  },
 ];
 
 // Nhóm 3 bổ sung: phân loại hạng mục (bán / dịch vụ)
 export const ITEM_TYPE_OPTIONS = [
   { value: "ban", label: "Bán" },
   { value: "dich_vu", label: "Dịch vụ" },
+  { value: "ca_2", label: "Cả hai" },
 ];
 
 // Nhóm 4 bổ sung: phương thức thanh toán
@@ -125,6 +131,7 @@ export const CATEGORY_OPTIONS = [
   { value: "Soundcard", label: "Soundcard" },
   { value: "Micro", label: "Micro" },
   { value: "Boxlive", label: "Boxlive" },
+  { value: "Laptop", label: "Laptop" },
   { value: "Phụ kiện", label: "Phụ kiện" },
   { value: "Loa", label: "Loa" },
   { value: "Phần mềm", label: "Phần mềm" },

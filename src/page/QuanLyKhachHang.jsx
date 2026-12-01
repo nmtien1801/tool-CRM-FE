@@ -48,7 +48,13 @@ const getPromotionAmount = (promotions) =>
 const sanitizeProductName = (s) =>
   String(s || '').replace(/[;|]/g, ' ').replace(/\s+/g, ' ').trim();
 
-const EMPTY_PRODUCT_ITEM = { name: '', unit: '', price: 0, qty: 1 };
+const EMPTY_PRODUCT_ITEM = { name: '', unit: '', price: 0, qty: 1, rentalDays: 0 };
+
+// Thành tiền 1 dòng = Đơn giá x SL x Số ngày thuê (nếu có)
+const getItemTotal = (i) => {
+  const rentalDays = parseNumericValue(i?.rentalDays);
+  return parseNumericValue(i?.price) * parseNumericValue(i?.qty) * (rentalDays > 0 ? rentalDays : 1);
+};
 
 const buildProductsString = (items) =>
   items
@@ -56,16 +62,19 @@ const buildProductsString = (items) =>
     .map((i) => {
       const qty = parseNumericValue(i.qty);
       const price = parseNumericValue(i.price);
+      const rentalDays = parseNumericValue(i.rentalDays);
       const unit = sanitizeProductName(i.unit);
-      return `${sanitizeProductName(i.name)} | ĐV: ${unit} | SL: ${qty} | ĐG: ${price} | TT: ${qty * price}`;
+      const daysPart = rentalDays > 0 ? ` | SN: ${rentalDays}` : '';
+      return `${sanitizeProductName(i.name)} | ĐV: ${unit} | SL: ${qty}${daysPart} | ĐG: ${price} | TT: ${getItemTotal(i)}`;
     })
     .join(' ; ');
 
-// Parse ngược chuỗi -> mảng dòng. Không đúng định dạng thì trả về null
+// SN (số ngày thuê) là tuỳ chọn nên dữ liệu cũ vẫn parse được
 const parseProductsString = (str) => {
   const text = String(str || '').trim();
   if (!text) return [];
-  const re = /^(.*?)(?: \| ĐV: (.*?))? \| SL: ([\d.]+) \| ĐG: ([\d.]+) \| TT: [\d.]+$/;
+  const re =
+    /^(.*?)(?: \| ĐV: (.*?))? \| SL: ([\d.]+)(?: \| SN: ([\d.]+))? \| ĐG: ([\d.]+) \| TT: [\d.]+$/;
   const items = [];
   for (const part of text.split(' ; ')) {
     const m = part.trim().match(re);
@@ -74,15 +83,19 @@ const parseProductsString = (str) => {
       name: m[1],
       unit: m[2] || '',
       qty: Number(m[3]),
-      price: Number(m[4])
+      rentalDays: m[4] ? Number(m[4]) : 0,
+      price: Number(m[5])
     });
   }
   return items;
 };
 
 const getProductsTotal = (products) =>
+  (parseProductsString(products) || []).reduce((sum, item) => sum + getItemTotal(item), 0);
+
+const getMaxRentalDays = (products) =>
   (parseProductsString(products) || []).reduce(
-    (sum, item) => sum + parseNumericValue(item.qty) * parseNumericValue(item.price),
+    (m, i) => Math.max(m, parseNumericValue(i.rentalDays)),
     0
   );
 
@@ -463,6 +476,11 @@ export default function CRMSystem() {
         ? Number(formData.referralCustomerId) || formData.referralCustomerId
         : null;
 
+    const parsedItems = parseProductsString(cleanProduct);
+    const rentalDaysValue = parsedItems
+      ? getMaxRentalDays(cleanProduct)
+      : Number(formData.rentalDays) || 0;
+
     const historyPayload = {
       date: formData.singleDate || getTodayISODate(),
       products: cleanProduct,
@@ -480,7 +498,7 @@ export default function CRMSystem() {
       quote: formatVND(salePrice),
       price: salePrice - discountAmount,
       receivableDebt: parseNumericValue(formData.receivableDebt),
-      rentalDays: Number(formData.rentalDays) || 0,
+      rentalDays: rentalDaysValue,
       paymentMethod: formData.paymentMethod || '',
       customerSource: formData.customerSource || '',
       referralCustomerId: parsedReferralId,
@@ -941,7 +959,7 @@ export default function CRMSystem() {
       setProductItems(parsed);
     } else if (formData.products?.trim()) {
       // Chuỗi nhập tay cũ -> đưa vào 1 dòng để người dùng bổ sung giá/SL
-      setProductItems([{ name: formData.products.trim(), unit: '', price: 0, qty: 1 }]);
+      setProductItems([{ name: formData.products.trim(), unit: '', price: 0, qty: 1, rentalDays: 0 }]);
     } else {
       setProductItems([{ ...EMPTY_PRODUCT_ITEM }]);
     }
@@ -969,18 +987,18 @@ export default function CRMSystem() {
       prev.length === 1 ? [{ ...EMPTY_PRODUCT_ITEM }] : prev.filter((_, i) => i !== index)
     );
 
-  const productGrandTotal = productItems.reduce(
-    (sum, i) => sum + parseNumericValue(i.qty) * parseNumericValue(i.price),
-    0
-  );
+  const productGrandTotal = productItems.reduce((sum, i) => sum + getItemTotal(i), 0);
 
   const handleApplyProducts = () => {
     const str = buildProductsString(productItems);
+    // Cột "Số ngày thuê" của bảng = số ngày lớn nhất trong các dòng
+    const maxDays = productItems.reduce((m, i) => Math.max(m, parseNumericValue(i.rentalDays)), 0);
     setFormData((prev) => ({
       ...prev,
       products: str,
       quote: formatVND(productGrandTotal),
-      price: productGrandTotal - getPromotionAmount(prev.promotions)
+      price: productGrandTotal - getPromotionAmount(prev.promotions),
+      rentalDays: maxDays
     }));
     setShowProductModal(false);
   };
@@ -1365,31 +1383,7 @@ export default function CRMSystem() {
                 </h4>
                 <div className="space-y-3">
                   {/* Hàng 1 (10 cột - 5 trường, mỗi trường 2 cột) */}
-                  <div className="grid grid-cols-1 md:grid-cols-10 gap-3 items-end">
-                    <div className="md:col-span-2">
-                      <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Số ngày thuê</label>
-                      <input
-                        type="text"
-                        inputMode="numeric"
-                        placeholder="0"
-                        className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                        value={formData.rentalDays ?? 0}
-                        onChange={(e) =>
-                          setFormData({
-                            ...formData,
-                            rentalDays: e.target.value === '' ? 0 : parseNumericValue(e.target.value)
-                          })
-                        }
-                        onPaste={(e) =>
-                          handleMacTextPaste(
-                            e,
-                            formData.rentalDays,
-                            (val) => setFormData((prev) => ({ ...prev, rentalDays: val })),
-                            { numeric: true }
-                          )
-                        }
-                      />
-                    </div>
+                  <div className="grid grid-cols-1 md:grid-cols-8 gap-3 items-end">
                     <div className="md:col-span-2">
                       <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">
                         Phương thức thanh toán
@@ -1546,7 +1540,7 @@ export default function CRMSystem() {
 
               {/* Nhóm 5: Nhân sự phụ trách */}
               <div className="bg-slate-50 p-4 rounded-xl border border-slate-100 space-y-3">
-                <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wide">Nhóm 5: Phân sự nội bộ</h4>
+                <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wide">Nhóm 5: Nhân sự nội bộ</h4>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                   <div>
                     <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Người bán</label>
@@ -1756,9 +1750,6 @@ export default function CRMSystem() {
                     <th className="px-4 py-3.5 w-44 text-center">Tổng tiền đã mua</th>
                     <th className="px-4 py-3.5 w-28 bg-indigo-50/20 text-indigo-900">ADS</th>
                     <th className="px-4 py-3.5 w-36 bg-rose-50/20 text-rose-900">Công nợ phải thu</th>
-                    <th className="px-4 py-3.5 w-28 border-l border-slate-200 bg-sky-50/20 text-sky-900">
-                      Số ngày thuê
-                    </th>
                     <th className="px-4 py-3.5 w-36 bg-sky-50/20 text-sky-900">Phương thức Thanh toán</th>
                     <th className="px-4 py-3.5 w-36 bg-sky-50/20 text-sky-900">Nguồn khách hàng</th>
                     <th className="px-4 py-3.5 w-44 bg-sky-50/20 text-sky-900">Khách hàng giới thiệu</th>
@@ -1962,6 +1953,10 @@ export default function CRMSystem() {
                             <span className="bg-violet-50 border border-violet-200 text-violet-700 px-2 py-0.5 rounded-md text-[11px] font-bold">
                               Dịch vụ
                             </span>
+                          ) : history.itemType === 'ca_2' ? (
+                            <span className="bg-emerald-50 border border-emerald-200 text-emerald-700 px-2 py-0.5 rounded-md text-[11px] font-bold">
+                              Cả 2
+                            </span>
                           ) : (
                             <span className="text-slate-300 italic">Trống</span>
                           )}
@@ -2034,9 +2029,6 @@ export default function CRMSystem() {
                           ) : (
                             <span className="text-slate-300 italic">---</span>
                           )}
-                        </td>
-                        <td className="px-4 py-4 text-center font-bold text-sky-700 border-l border-slate-200 bg-sky-50/5">
-                          {history.rentalDays || 0}
                         </td>
                         <td className="px-4 py-4 whitespace-nowrap bg-sky-50/5">
                           {history.paymentMethod ? (
@@ -2222,7 +2214,7 @@ export default function CRMSystem() {
 
       {viewProducts && (() => {
         const items = parseProductsString(viewProducts.raw);
-        const total = (items || []).reduce((s, i) => s + i.qty * i.price, 0);
+        const total = (items || []).reduce((s, i) => s + getItemTotal(i), 0);
 
         return (
           <div
@@ -2260,6 +2252,7 @@ export default function CRMSystem() {
                         <th className="px-2 py-2 text-center w-20">Đơn vị</th>
                         <th className="px-2 py-2 text-right w-28">Đơn giá</th>
                         <th className="px-2 py-2 text-right w-16">SL</th>
+                        <th className="px-2 py-2 text-right w-24">Số ngày thuê</th>
                         <th className="px-2 py-2 text-right w-32">Thành tiền</th>
                       </tr>
                     </thead>
@@ -2270,7 +2263,8 @@ export default function CRMSystem() {
                           <td className="px-2 py-2 text-center text-slate-600">{item.unit || '-'}</td>
                           <td className="px-2 py-2 text-right">{formatVND(item.price)}</td>
                           <td className="px-2 py-2 text-right">{item.qty}</td>
-                          <td className="px-2 py-2 text-right font-bold">{formatVND(item.qty * item.price)}</td>
+                          <td className="px-2 py-2 text-right">{item.rentalDays > 0 ? item.rentalDays : '-'}</td>
+                          <td className="px-2 py-2 text-right font-bold">{formatVND(getItemTotal(item))}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -2331,6 +2325,7 @@ export default function CRMSystem() {
                     <th className="px-2 py-2 text-center w-24">Đơn vị</th>
                     <th className="px-2 py-2 text-right w-32">Đơn giá</th>
                     <th className="px-2 py-2 text-right w-20">SL</th>
+                    <th className="px-2 py-2 text-right w-24">Số ngày thuê</th>
                     <th className="px-2 py-2 text-right w-36">Thành tiền</th>
                     <th className="px-2 py-2 w-10"></th>
                   </tr>
@@ -2374,8 +2369,18 @@ export default function CRMSystem() {
                           className="w-full border border-slate-200 rounded-lg px-2 py-1.5 text-xs text-right focus:outline-none focus:ring-2 focus:ring-indigo-500"
                         />
                       </td>
+                      <td className="px-2 py-2">
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          placeholder="—"
+                          value={item.rentalDays || ''}
+                          onChange={(e) => handleProductItemChange(index, 'rentalDays', e.target.value)}
+                          className="w-full border border-slate-200 rounded-lg px-2 py-1.5 text-xs text-right focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        />
+                      </td>
                       <td className="px-2 py-2 text-right font-bold text-slate-800">
-                        {formatVND(parseNumericValue(item.qty) * parseNumericValue(item.price))}
+                        {formatVND(getItemTotal(item))}
                       </td>
                       <td className="px-2 py-2 text-center">
                         <button

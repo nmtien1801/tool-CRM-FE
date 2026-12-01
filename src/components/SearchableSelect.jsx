@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, X } from 'lucide-react';
 
 export default function SearchableSelect({
     options = [],
@@ -8,6 +8,7 @@ export default function SearchableSelect({
     placeholder = 'Chọn...',
     className = '',
     disabled = false,
+    clearable = true,
     emptyText = 'Không có dữ liệu',
     optionLabel = (option) => option?.label ?? option?.value ?? '',
     optionValue = (option) => option?.value ?? option?.label ?? '',
@@ -17,7 +18,6 @@ export default function SearchableSelect({
     const [query, setQuery] = useState('');
     const wrapperRef = useRef(null);
 
-    // Tự động đóng menu và reset query nếu disabled chuyển sang true
     useEffect(() => {
         if (disabled) {
             setIsOpen(false);
@@ -54,9 +54,21 @@ export default function SearchableSelect({
         return formatOptionLabel ? formatOptionLabel(matchedOption) : optionLabel(matchedOption);
     }, [options, value, optionLabel, optionValue, formatOptionLabel]);
 
+    const hasValue = value !== '' && value !== null && value !== undefined;
+    const showClear = clearable && hasValue && !disabled;
+
     const handleSelect = (nextValue) => {
         if (disabled) return;
         onChange?.(nextValue);
+        setIsOpen(false);
+        setQuery('');
+    };
+
+    const handleClear = (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        if (disabled) return;
+        onChange?.('');
         setIsOpen(false);
         setQuery('');
     };
@@ -84,8 +96,23 @@ export default function SearchableSelect({
                             setIsOpen(true);
                         }
                     }}
-                    className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed disabled:border-slate-200"
+                    className={`w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed disabled:border-slate-200 ${showClear ? 'pr-14' : 'pr-9'}`}
                 />
+
+                {showClear && (
+                    <button
+                        type="button"
+                        tabIndex={-1}
+                        title="Xóa lựa chọn"
+                        aria-label="Xóa lựa chọn"
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={handleClear}
+                        className="absolute right-8 top-1/2 -translate-y-1/2 p-0.5 rounded-full text-slate-400 hover:text-rose-500 hover:bg-slate-100 transition-colors"
+                    >
+                        <X className="w-3.5 h-3.5" />
+                    </button>
+                )}
+
                 <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3 top-2.5 pointer-events-none" />
             </div>
 
