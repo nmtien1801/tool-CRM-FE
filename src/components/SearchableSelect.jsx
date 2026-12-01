@@ -10,6 +10,7 @@ export default function SearchableSelect({
     disabled = false,
     clearable = true,
     emptyText = 'Không có dữ liệu',
+    allowCustomValue = false,
     optionLabel = (option) => option?.label ?? option?.value ?? '',
     optionValue = (option) => option?.value ?? option?.label ?? '',
     formatOptionLabel,
@@ -50,9 +51,16 @@ export default function SearchableSelect({
 
     const selectedLabel = useMemo(() => {
         const matchedOption = options.find((option) => String(optionValue(option)) === String(value));
-        if (!matchedOption) return '';
+        if (!matchedOption) return allowCustomValue && value != null ? String(value) : '';
         return formatOptionLabel ? formatOptionLabel(matchedOption) : optionLabel(matchedOption);
-    }, [options, value, optionLabel, optionValue, formatOptionLabel]);
+    }, [options, value, optionLabel, optionValue, formatOptionLabel, allowCustomValue]);
+
+    const customValue = query.trim();
+    const hasExactMatch = customValue && options.some((option) => (
+        [optionLabel(option), optionValue(option)]
+            .some((optionValueToMatch) => String(optionValueToMatch || '').trim().toLowerCase() === customValue.toLowerCase())
+    ));
+    const showCustomValue = allowCustomValue && customValue && !hasExactMatch;
 
     const hasValue = value !== '' && value !== null && value !== undefined;
     const showClear = clearable && hasValue && !disabled;
@@ -118,6 +126,15 @@ export default function SearchableSelect({
 
             {isOpen && !disabled && (
                 <div className="absolute z-20 mt-1 w-full rounded-xl border border-slate-200 bg-white shadow-lg max-h-56 overflow-auto">
+                    {showCustomValue && (
+                        <button
+                            type="button"
+                            onClick={() => handleSelect(customValue)}
+                            className="flex w-full items-center px-3 py-2 text-left text-xs font-medium text-indigo-700 hover:bg-indigo-50"
+                        >
+                            Dùng "{customValue}"
+                        </button>
+                    )}
                     {filteredOptions.length > 0 ? (
                         filteredOptions.map((option, index) => {
                             const nextValue = optionValue(option);
@@ -136,9 +153,9 @@ export default function SearchableSelect({
                                 </button>
                             );
                         })
-                    ) : (
+                    ) : !showCustomValue ? (
                         <div className="px-3 py-2 text-xs text-slate-400">{emptyText}</div>
-                    )}
+                    ) : null}
                 </div>
             )}
         </div>

@@ -1266,6 +1266,7 @@ export default function CRMSystem() {
                       value={formData.category || ''}
                       placeholder="-- Chọn hạng mục --"
                       onChange={(value) => setFormData({ ...formData, category: value })}
+                      allowCustomValue
                       className="w-full"
                     />
                   </div>
@@ -1403,6 +1404,7 @@ export default function CRMSystem() {
                         value={formData.customerSource || ''}
                         placeholder="-- Chọn nguồn --"
                         onChange={(value) => setFormData({ ...formData, customerSource: value })}
+                        allowCustomValue
                         className="w-full"
                       />
                     </div>

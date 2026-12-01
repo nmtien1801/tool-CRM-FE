@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import ApiExpenses from "../api/ApiExpenses";
 import { useAuth } from "../context/AuthContext";
+import SearchableSelect from '../components/SearchableSelect';
 
 const ECOSYSTEM_OPTIONS = [
   { value: "CMIC_STUDIO", label: "CMIC STUDIO" },
@@ -46,12 +47,22 @@ const EMPTY_FORM = {
   status: "N/A",
 };
 
-const money = (value) =>
-  new Intl.NumberFormat("vi-VN", {
-    style: "currency",
-    currency: "VND",
-    maximumFractionDigits: 0,
-  }).format(Number(value) || 0);
+const cleanNumber = (value) => {
+  if (value === "" || value === null || value === undefined) return "";
+  const num = Number(value);
+  if (Number.isNaN(num)) return String(value);
+  // Làm tròn tới 2 chữ số thập phân để tránh sai số floating-point (vd: 0.1 + 0.2)
+  const rounded = Math.round(num * 100) / 100;
+  return String(rounded);
+};
+
+const money = (value) => {
+  if (value === "" || value === null || value === undefined) return "0 ₫";
+  const cleaned = cleanNumber(value);
+  const [intPart, decPart] = cleaned.split(".");
+  const formattedInt = Number(intPart || 0).toLocaleString("vi-VN");
+  return decPart ? `${formattedInt},${decPart} ₫` : `${formattedInt} ₫`;
+};
 
 const dateLabel = (value) =>
   value ? new Date(`${value}T00:00:00`).toLocaleDateString("vi-VN") : "—";
@@ -67,27 +78,6 @@ function ExpenseField({ label, children, className = "", action = null }) {
       </div>
       {children}
     </label>
-  );
-}
-
-function SelectField({ value, onChange, options, placeholder, required = false }) {
-  return (
-    <select
-      required={required}
-      value={value}
-      onChange={onChange}
-      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100"
-    >
-      <option value="">{placeholder}</option>
-      {options.map((option) => {
-        const item = typeof option === "string" ? { value: option, label: option } : option;
-        return (
-          <option key={item.value} value={item.value}>
-            {item.label}
-          </option>
-        );
-      })}
-    </select>
   );
 }
 
@@ -183,11 +173,11 @@ export default function ExpensesPage() {
       expenseName: expense.expenseName || "",
       category: expense.category || "",
       sourceName: expense.sourceName || "",
-      unitCost: expense.unitCost ?? "",
-      quantity: expense.quantity ?? "1",
+      unitCost: cleanNumber(expense.unitCost),
+      quantity: cleanNumber(expense.quantity) || "1",
       expenseType: expense.expenseType || "",
-      payableAmount: expense.payableAmount ?? "",
-      paymentDate: expense.paymentDate || "",
+      payableAmount: cleanNumber(expense.payableAmount),
+      paymentDate: expense.paymentDate ? String(expense.paymentDate).slice(0, 10) : "",
       paymentMethod: expense.paymentMethod || "",
       status: expense.status || "N/A",
     });
@@ -388,7 +378,9 @@ export default function ExpensesPage() {
                   estimatedTotal > 0 && (
                     <button
                       type="button"
-                      onClick={() => setForm({ ...form, payableAmount: String(estimatedTotal) })}
+                      onClick={() =>
+                        setForm({ ...form, payableAmount: cleanNumber(estimatedTotal) })
+                      }
                       className="text-[11px] font-semibold text-indigo-600 hover:text-indigo-700 hover:underline"
                     >
                       Nợ toàn bộ
