@@ -137,6 +137,7 @@ export default function CRMSystem() {
     ...EMPTY_CUSTOMER,
     ecosystem: availableEcosystemOptions[0]?.value || '',
     singleDate: getTodayISODate(),
+    exchangeDate: getTodayISODate(),
     category: '',
     itemType: '',
     quote: '',
@@ -415,12 +416,14 @@ export default function CRMSystem() {
     setFormData({
       fullName: '',
       birthday: '',
+      MstCccd: '',
       address: '',
       phone: '',
       email: '',
       facebook: '',
       ecosystem: availableEcosystemOptions[0]?.value || '',
       singleDate: getTodayISODate(),
+      exchangeDate: getTodayISODate(),
       purchaseCount: 0,
       products: '',
       invoiceLink: '',
@@ -483,6 +486,7 @@ export default function CRMSystem() {
 
     const historyPayload = {
       date: formData.singleDate || getTodayISODate(),
+      exchangeDate: formData.exchangeDate || null,
       products: cleanProduct,
       invoiceLink: formData.invoiceLink || '',
       issue: formData.issue || '',
@@ -509,6 +513,7 @@ export default function CRMSystem() {
     let customerPayload = {
       fullName: cleanName,
       birthday: formData.birthday ? toISODate(formData.birthday) : null,
+      MstCccd: formData.MstCccd || '',
       address: formData.address || '',
       phone: cleanPhone,
       email: formData.email || '',
@@ -677,8 +682,10 @@ export default function CRMSystem() {
       ...EMPTY_CUSTOMER,
       ...customer,
       birthday: toISODate(customer.birthday) || '',
+      MstCccd: customer.MstCccd || '',
       referralCustomerId: customer.referralCustomerId ?? '',
       singleDate: getTodayISODate(),
+      exchangeDate: getTodayISODate(),
       products: '',
       invoiceLink: '',
       category: '',
@@ -717,6 +724,7 @@ export default function CRMSystem() {
       ...EMPTY_CUSTOMER,
       fullName: customer.fullName || '',
       birthday: toISODate(customer.birthday) || '',
+      MstCccd: customer.MstCccd || '',
       address: customer.address || '',
       phone: customer.phone || '',
       email: customer.email || '',
@@ -726,6 +734,7 @@ export default function CRMSystem() {
       purchaseCount: customer.purchaseCount ?? 0,
       referralCustomerId: history.referralCustomerId ?? customer.referralCustomerId ?? '',
       singleDate: toISODate(history.date) || getTodayISODate(),
+      exchangeDate: toISODate(history.exchangeDate) || '',
       products: history.products || '',
       invoiceLink: history.invoiceLink || '',
       issue: history.issue || '',
@@ -1082,7 +1091,7 @@ export default function CRMSystem() {
               {/* Nhóm 1: Cơ bản */}
               <div className="bg-slate-50 p-4 rounded-xl border border-slate-100 space-y-3">
                 <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wide">Nhóm 1: Thông tin cơ bản</h4>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
                   <div>
                     <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Họ và tên *</label>
                     <input
@@ -1105,6 +1114,21 @@ export default function CRMSystem() {
                       className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
                       value={formData.birthday || ''}
                       onChange={(e) => setFormData({ ...formData, birthday: e.target.value })}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">MST / CCCD</label>
+                    <input
+                      type="text"
+                      placeholder="Nhập mã số thuế hoặc CCCD"
+                      className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      value={formData.MstCccd || ''}
+                      onChange={(e) => setFormData({ ...formData, MstCccd: e.target.value })}
+                      onPaste={(e) =>
+                        handleMacTextPaste(e, formData.MstCccd, (val) =>
+                          setFormData((prev) => ({ ...prev, MstCccd: val }))
+                        )
+                      }
                     />
                   </div>
                   <div>
@@ -1384,7 +1408,18 @@ export default function CRMSystem() {
                 </h4>
                 <div className="space-y-3">
                   {/* Hàng 1 (10 cột - 5 trường, mỗi trường 2 cột) */}
-                  <div className="grid grid-cols-1 md:grid-cols-8 gap-3 items-end">
+                  <div className="grid grid-cols-1 md:grid-cols-10 gap-3 items-end">
+                    <div className="md:col-span-2">
+                      <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">
+                        Ngày trao đổi
+                      </label>
+                      <input
+                        type="date"
+                        className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        value={formData.exchangeDate || ''}
+                        onChange={(e) => setFormData({ ...formData, exchangeDate: e.target.value })}
+                      />
+                    </div>
                     <div className="md:col-span-2">
                       <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">
                         Phương thức thanh toán
@@ -1740,6 +1775,7 @@ export default function CRMSystem() {
                     <th className="px-4 py-3.5 w-64">Kênh liên hệ</th>
                     <th className="px-4 py-3.5 w-40">Tổng số lần mua</th>
                     <th className="px-4 py-3.5 w-44 text-center">Nhãn trạng thái</th>
+                    <th className="px-4 py-3.5 w-32 border-l border-slate-200 bg-indigo-50/20 text-indigo-900">Ngày trao đổi</th>
                     <th className="px-4 py-3.5 w-32 border-l border-slate-200 bg-indigo-50/20 text-indigo-900">
                       Ngày giao dịch
                     </th>
@@ -1795,6 +1831,10 @@ export default function CRMSystem() {
                             <span className="text-slate-500">Địa chỉ:</span>{' '}
                             <p className="inline break-words font-medium">{cust.address || 'Chưa cập nhật'}</p>
                           </div>
+                          <div className="text-slate-600">
+                            <span className="text-slate-500">MST/CCCD:</span>{' '}
+                            <p className="inline break-words font-medium">{cust.MstCccd || 'Chưa cập nhật'}</p>
+                          </div>
                         </td>
                         <td className="px-3 py-3 space-y-1">
                           <div>
@@ -1846,7 +1886,9 @@ export default function CRMSystem() {
                             );
                           })()}
                         </td>
-
+                        <td className="px-4 py-4 font-bold text-slate-900 whitespace-nowrap border-l border-slate-200 bg-indigo-50/5">
+                          {history.exchangeDate || '---'}
+                        </td>
                         <td className="px-4 py-4 font-bold text-slate-900 whitespace-nowrap border-l border-slate-200 bg-indigo-50/5">
                           {history.date || '---'}
                         </td>

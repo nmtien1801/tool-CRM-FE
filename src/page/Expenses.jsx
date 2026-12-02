@@ -11,13 +11,19 @@ import {
 } from "lucide-react";
 import ApiExpenses from "../api/ApiExpenses";
 import { useAuth } from "../context/AuthContext";
-import SearchableSelect from '../components/SearchableSelect';
+import SearchableSelect from "../components/SearchableSelect";
 
 const ECOSYSTEM_OPTIONS = [
   { value: "CMIC_STUDIO", label: "CMIC STUDIO" },
   { value: "CMIC_MEDIA", label: "CMIC MEDIA" },
 ];
-const CATEGORY_OPTIONS = [
+
+const toSelectOptions = (list) =>
+  list.map((item) =>
+    typeof item === "string" ? { value: item, label: item } : item,
+  );
+
+const CATEGORY_OPTIONS = toSelectOptions([
   "Nhân sự",
   "Sản phẩm",
   "Marketing",
@@ -28,10 +34,10 @@ const CATEGORY_OPTIONS = [
   "Hoàn tiền",
   "Đầu tư",
   "Khác",
-];
-const TYPE_OPTIONS = ["Cố định", "Biến đổi", "Phát sinh"];
-const PAYMENT_OPTIONS = ["Chuyển khoản", "Tiền mặt", "Trả sau"];
-const STATUS_OPTIONS = ["Đang về", "Tồn kho", "Đã bán", "N/A"];
+]);
+const TYPE_OPTIONS = toSelectOptions(["Cố định", "Biến đổi", "Phát sinh"]);
+const PAYMENT_OPTIONS = toSelectOptions(["Chuyển khoản", "Tiền mặt", "Trả sau"]);
+const STATUS_OPTIONS = toSelectOptions(["Đang về", "Tồn kho", "Đã bán", "N/A"]);
 
 const EMPTY_FORM = {
   ecosystem: "",
@@ -51,7 +57,6 @@ const cleanNumber = (value) => {
   if (value === "" || value === null || value === undefined) return "";
   const num = Number(value);
   if (Number.isNaN(num)) return String(value);
-  // Làm tròn tới 2 chữ số thập phân để tránh sai số floating-point (vd: 0.1 + 0.2)
   const rounded = Math.round(num * 100) / 100;
   return String(rounded);
 };
@@ -69,7 +74,7 @@ const dateLabel = (value) =>
 
 function ExpenseField({ label, children, className = "", action = null }) {
   return (
-    <label className={`block ${className}`}>
+    <div className={`block ${className}`}>
       <div className="mb-1.5 flex items-center justify-between">
         <span className="block text-xs font-semibold text-slate-600">
           {label}
@@ -77,7 +82,7 @@ function ExpenseField({ label, children, className = "", action = null }) {
         {action}
       </div>
       {children}
-    </label>
+    </div>
   );
 }
 
@@ -131,7 +136,6 @@ export default function ExpensesPage() {
           String(value || "").toLocaleLowerCase("vi").includes(keyword),
         );
 
-      // paymentDate dạng YYYY-MM-DD nên so sánh chuỗi được
       const paid = item.paymentDate ? String(item.paymentDate).slice(0, 10) : "";
       const matchesDate =
         (!dateFrom && !dateTo) ||
@@ -188,6 +192,18 @@ export default function ExpensesPage() {
   const handleSubmit = async (event) => {
     event.preventDefault();
     setError("");
+
+    if (
+      !form.ecosystem ||
+      !form.category ||
+      !form.expenseType ||
+      !form.paymentMethod ||
+      !form.status
+    ) {
+      setError("Vui lòng chọn đầy đủ các trường bắt buộc.");
+      return;
+    }
+
     setSaving(true);
     try {
       const payableVal = Number(form.payableAmount) || 0;
@@ -268,12 +284,12 @@ export default function ExpensesPage() {
           <form onSubmit={handleSubmit} className="space-y-5 p-5 sm:p-6">
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <ExpenseField label="Hệ sinh thái (HST) *">
-                <SelectField
-                  required
-                  value={form.ecosystem}
-                  onChange={(event) => setForm({ ...form, ecosystem: event.target.value })}
+                <SearchableSelect
                   options={ECOSYSTEM_OPTIONS}
-                  placeholder="Chọn hệ sinh thái"
+                  value={form.ecosystem || ""}
+                  placeholder="-- Chọn hệ sinh thái --"
+                  onChange={(value) => setForm({ ...form, ecosystem: value })}
+                  className="w-full"
                 />
               </ExpenseField>
 
@@ -289,12 +305,12 @@ export default function ExpensesPage() {
               </ExpenseField>
 
               <ExpenseField label="Hạng mục *">
-                <SelectField
-                  required
-                  value={form.category}
-                  onChange={(event) => setForm({ ...form, category: event.target.value })}
+                <SearchableSelect
                   options={CATEGORY_OPTIONS}
-                  placeholder="Chọn hạng mục"
+                  value={form.category || ""}
+                  placeholder="-- Chọn hạng mục --"
+                  onChange={(value) => setForm({ ...form, category: value })}
+                  className="w-full"
                 />
               </ExpenseField>
 
@@ -334,22 +350,22 @@ export default function ExpensesPage() {
               </ExpenseField>
 
               <ExpenseField label="Thể loại *">
-                <SelectField
-                  required
-                  value={form.expenseType}
-                  onChange={(event) => setForm({ ...form, expenseType: event.target.value })}
+                <SearchableSelect
                   options={TYPE_OPTIONS}
-                  placeholder="Chọn thể loại"
+                  value={form.expenseType || ""}
+                  placeholder="-- Chọn thể loại --"
+                  onChange={(value) => setForm({ ...form, expenseType: value })}
+                  className="w-full"
                 />
               </ExpenseField>
 
               <ExpenseField label="Thanh toán *">
-                <SelectField
-                  required
-                  value={form.paymentMethod}
-                  onChange={(event) => setForm({ ...form, paymentMethod: event.target.value })}
+                <SearchableSelect
                   options={PAYMENT_OPTIONS}
-                  placeholder="Chọn hình thức thanh toán"
+                  value={form.paymentMethod || ""}
+                  placeholder="-- Chọn hình thức thanh toán --"
+                  onChange={(value) => setForm({ ...form, paymentMethod: value })}
+                  className="w-full"
                 />
               </ExpenseField>
 
@@ -363,12 +379,12 @@ export default function ExpensesPage() {
               </ExpenseField>
 
               <ExpenseField label="Tình trạng *">
-                <SelectField
-                  required
-                  value={form.status}
-                  onChange={(event) => setForm({ ...form, status: event.target.value })}
+                <SearchableSelect
                   options={STATUS_OPTIONS}
-                  placeholder="Chọn tình trạng"
+                  value={form.status || ""}
+                  placeholder="-- Chọn tình trạng --"
+                  onChange={(value) => setForm({ ...form, status: value })}
+                  className="w-full"
                 />
               </ExpenseField>
 
@@ -459,17 +475,19 @@ export default function ExpensesPage() {
                   className={`${inputClass} pl-9`}
                 />
               </div>
-              <SelectField
-                value={categoryFilter}
-                onChange={(event) => setCategoryFilter(event.target.value)}
+              <SearchableSelect
                 options={CATEGORY_OPTIONS}
+                value={categoryFilter || ""}
                 placeholder="Tất cả hạng mục"
+                onChange={(value) => setCategoryFilter(value)}
+                className="w-full"
               />
-              <SelectField
-                value={statusFilter}
-                onChange={(event) => setStatusFilter(event.target.value)}
+              <SearchableSelect
                 options={STATUS_OPTIONS}
+                value={statusFilter || ""}
                 placeholder="Tất cả tình trạng"
+                onChange={(value) => setStatusFilter(value)}
+                className="w-full"
               />
               <input
                 type="date"

@@ -153,6 +153,7 @@ export const CARE_STATUS_OPTIONS = [
 export const EMPTY_CUSTOMER = {
   fullName: "",
   birthday: "",
+  MstCccd: "",
   address: "",
   phone: "",
   email: "",
@@ -167,6 +168,7 @@ export const EMPTY_CUSTOMER = {
   consultant: "",
   careStaff: "",
   invoiceLink: "",
+  exchangeDate: "",
   label: "Lạnh",
   singleDate: "",
   // Nhóm 3 bổ sung: chi tiết hạng mục / báo giá
