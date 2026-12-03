@@ -48,6 +48,7 @@ const EMPTY_FORM = {
   quantity: "1",
   expenseType: "",
   payableAmount: "",
+  purchaseDate: "",
   paymentDate: "",
   paymentMethod: "",
   status: "N/A",
@@ -95,7 +96,7 @@ export default function ExpensesPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
-  const [categoryFilter, setCategoryFilter] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState([]);
   const [statusFilter, setStatusFilter] = useState("");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
@@ -144,7 +145,7 @@ export default function ExpensesPage() {
       return (
         matchesSearch &&
         matchesDate &&
-        (!categoryFilter || item.category === categoryFilter) &&
+        (categoryFilter.length === 0 || categoryFilter.includes(item.category)) &&
         (!statusFilter || item.status === statusFilter)
       );
     });
@@ -181,6 +182,7 @@ export default function ExpensesPage() {
       quantity: cleanNumber(expense.quantity) || "1",
       expenseType: expense.expenseType || "",
       payableAmount: cleanNumber(expense.payableAmount),
+      purchaseDate: expense.purchaseDate ? String(expense.purchaseDate).slice(0, 10) : "",
       paymentDate: expense.paymentDate ? String(expense.paymentDate).slice(0, 10) : "",
       paymentMethod: expense.paymentMethod || "",
       status: expense.status || "N/A",
@@ -293,7 +295,7 @@ export default function ExpensesPage() {
                 />
               </ExpenseField>
 
-              <ExpenseField label="Tên chi phí *" className="lg:col-span-2">
+              <ExpenseField label="Tên chi phí *">
                 <input
                   required
                   maxLength={200}
@@ -366,6 +368,15 @@ export default function ExpensesPage() {
                   placeholder="-- Chọn hình thức thanh toán --"
                   onChange={(value) => setForm({ ...form, paymentMethod: value })}
                   className="w-full"
+                />
+              </ExpenseField>
+
+              <ExpenseField label="Ngày nhập hàng">
+                <input
+                  type="date"
+                  value={form.purchaseDate}
+                  onChange={(event) => setForm({ ...form, purchaseDate: event.target.value })}
+                  className={inputClass}
                 />
               </ExpenseField>
 
@@ -476,8 +487,9 @@ export default function ExpensesPage() {
                 />
               </div>
               <SearchableSelect
+                multiple
                 options={CATEGORY_OPTIONS}
-                value={categoryFilter || ""}
+                value={categoryFilter || []}
                 placeholder="Tất cả hạng mục"
                 onChange={(value) => setCategoryFilter(value)}
                 className="w-full"
@@ -534,12 +546,14 @@ export default function ExpensesPage() {
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[1250px] text-left text-sm">
+              <table className="w-full min-w-[1350px] text-left text-sm">
                 <thead className="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
                   <tr>
                     <th className="px-4 py-3">Tên chi phí</th>
                     <th className="px-4 py-3">Hạng mục</th>
                     <th className="px-4 py-3">Nguồn hàng</th>
+                    <th className="px-4 py-3">Ngày nhập hàng</th>
+                    <th className="px-4 py-3">Ngày trả tiền</th>
                     <th className="px-4 py-3 text-right">Đơn giá</th>
                     <th className="px-4 py-3 text-right">SL</th>
                     <th className="px-4 py-3 text-right">Tổng chi</th>
@@ -568,6 +582,8 @@ export default function ExpensesPage() {
                         </td>
                         <td className="px-4 py-3.5">{expense.category}</td>
                         <td className="px-4 py-3.5">{expense.sourceName || "—"}</td>
+                        <td className="px-4 py-3.5">{dateLabel(expense.purchaseDate)}</td>
+                        <td className="px-4 py-3.5">{dateLabel(expense.paymentDate)}</td>
                         <td className="px-4 py-3.5 text-right tabular-nums">
                           {money(expense.unitCost)}
                         </td>
@@ -589,9 +605,6 @@ export default function ExpensesPage() {
                         </td>
                         <td className="px-4 py-3.5">
                           <span>{expense.paymentMethod}</span>
-                          <span className="mt-1 block text-xs text-slate-500">
-                            {dateLabel(expense.paymentDate)}
-                          </span>
                         </td>
                         <td className="px-4 py-3.5">
                           <span className="inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700">

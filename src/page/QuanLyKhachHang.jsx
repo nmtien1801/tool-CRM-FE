@@ -136,7 +136,7 @@ export default function CRMSystem() {
   const [formData, setFormData] = useState({
     ...EMPTY_CUSTOMER,
     ecosystem: availableEcosystemOptions[0]?.value || '',
-    singleDate: getTodayISODate(),
+    singleDate: '',
     exchangeDate: getTodayISODate(),
     category: '',
     itemType: '',
@@ -158,7 +158,7 @@ export default function CRMSystem() {
   // --- BỘ LỌC VÀ PHÂN TRANG ---
   const [crmSearch, setCrmSearch] = useState('');
   const [crmSearchById, setCrmSearchById] = useState('');
-  const [crmFilterLabel, setCrmFilterLabel] = useState('');
+  const [crmFilterLabel, setCrmFilterLabel] = useState([]);
   const [crmFilterEco, setCrmFilterEco] = useState('');
   const [crmFilterAds, setCrmFilterAds] = useState(false);
   const [transactionDateFrom, setTransactionDateFrom] = useState('');
@@ -216,7 +216,7 @@ export default function CRMSystem() {
       const params = {
         search: crmSearch,
         id: crmSearchById,
-        label: crmFilterLabel,
+        label: crmFilterLabel.join(','),
         ecosystem: crmFilterEco,
         ads: crmFilterAds ? 'true' : '',
         transactionDateFrom,
@@ -378,6 +378,11 @@ export default function CRMSystem() {
     return '';
   };
 
+  const countPurchaseHistories = (histories) =>
+    (Array.isArray(histories) ? histories : []).filter((history) =>
+      Boolean(toISODate(history?.date))
+    ).length;
+
   const normalizeDuplicateText = (value) =>
     String(value || '')
       .normalize('NFD')
@@ -422,7 +427,7 @@ export default function CRMSystem() {
       email: '',
       facebook: '',
       ecosystem: availableEcosystemOptions[0]?.value || '',
-      singleDate: getTodayISODate(),
+      singleDate: '',
       exchangeDate: getTodayISODate(),
       purchaseCount: 0,
       products: '',
@@ -485,7 +490,7 @@ export default function CRMSystem() {
       : Number(formData.rentalDays) || 0;
 
     const historyPayload = {
-      date: formData.singleDate || getTodayISODate(),
+      date: formData.singleDate || null,
       exchangeDate: formData.exchangeDate || null,
       products: cleanProduct,
       invoiceLink: formData.invoiceLink || '',
@@ -568,17 +573,20 @@ export default function CRMSystem() {
         targetCustomerId
           ? (historyMap[targetCustomerId] || resolvedCustomer?.purchaseHistories || [])
           : [];
-      const resolvedHistoryCount = resolvedHistories.filter((history) =>
-        history?.date || history?.products || history?.invoiceLink
-      ).length;
+      const isEditingHistoryForSameCustomer =
+        editingHistoryId &&
+        targetCustomerId &&
+        String(targetCustomerId) === String(editingId);
+      const historiesForCount = isEditingHistoryForSameCustomer
+        ? resolvedHistories.map((history) =>
+          String(history.id) === String(editingHistoryId)
+            ? { ...history, date: formData.singleDate || null }
+            : history
+        )
+        : resolvedHistories;
       const nextPurchaseCount =
-        !editingId
-          ? resolvedHistoryCount + 1
-          : editingHistoryId
-            ? (targetCustomerId && targetCustomerId !== editingId
-              ? resolvedHistoryCount + 1
-              : resolvedHistoryCount)
-            : resolvedHistoryCount + 1;
+        countPurchaseHistories(historiesForCount) +
+        (isEditingHistoryForSameCustomer || !formData.singleDate ? 0 : 1);
       customerPayload = { ...customerPayload, purchaseCount: nextPurchaseCount };
 
       if (targetCustomerId && targetCustomerId !== editingId) {
@@ -618,7 +626,7 @@ export default function CRMSystem() {
             await ApiCustomer.deleteCustomer(editingId);
           } else {
             await ApiCustomer.updateCustomer(editingId, {
-              purchaseCount: remainingSourceHistories.length
+              purchaseCount: countPurchaseHistories(remainingSourceHistories)
             });
           }
         } else {
@@ -684,7 +692,7 @@ export default function CRMSystem() {
       birthday: toISODate(customer.birthday) || '',
       MstCccd: customer.MstCccd || '',
       referralCustomerId: customer.referralCustomerId ?? '',
-      singleDate: getTodayISODate(),
+      singleDate: '',
       exchangeDate: getTodayISODate(),
       products: '',
       invoiceLink: '',
@@ -733,7 +741,7 @@ export default function CRMSystem() {
       label: customer.label || '',
       purchaseCount: customer.purchaseCount ?? 0,
       referralCustomerId: history.referralCustomerId ?? customer.referralCustomerId ?? '',
-      singleDate: toISODate(history.date) || getTodayISODate(),
+      singleDate: toISODate(history.date) || '',
       exchangeDate: toISODate(history.exchangeDate) || '',
       products: history.products || '',
       invoiceLink: history.invoiceLink || '',
@@ -1241,7 +1249,19 @@ export default function CRMSystem() {
                       type="date"
                       className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-800 font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500"
                       value={formData.singleDate || ''}
-                      onChange={(e) => setFormData({ ...formData, singleDate: e.target.value })}
+                      onChange={(e) => {
+                        const selectedDate = e.target.value;
+                        setFormData((previous) => ({
+                          ...previous,
+                          singleDate: selectedDate,
+                          purchaseCount: Math.max(
+                            0,
+                            (Number(previous.purchaseCount) || 0) +
+                              (selectedDate ? 1 : 0) -
+                              (previous.singleDate ? 1 : 0)
+                          )
+                        }));
+                      }}
                     />
                   </div>
 
@@ -1342,7 +1362,7 @@ export default function CRMSystem() {
                   </div>
 
                   <div className="md:col-span-2">
-                    <label className="block text-[10px] font-bold text-rose-600 uppercase mb-1">Công nợ</label>
+                    <label className="block text-[10px] font-bold text-rose-600 uppercase mb-1">Công nợ phải trả</label>
                     <input
                       type="text"
                       inputMode="numeric"
@@ -1690,11 +1710,12 @@ export default function CRMSystem() {
               <span>Ads</span>
             </label>
             <SearchableSelect
+              multiple
               options={[
                 { value: '', label: 'Tất cả nhãn gán' },
                 ...LABELS.map((l) => ({ value: l.value, label: l.label }))
               ]}
-              value={crmFilterLabel || ''}
+              value={crmFilterLabel}
               placeholder="Lọc theo nhãn gán"
               onChange={(value) => {
                 setCrmFilterLabel(value);

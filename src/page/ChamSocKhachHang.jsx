@@ -25,7 +25,7 @@ export default function ChamSocKhachHangPage() {
     const [purchaseHistoryMap, setPurchaseHistoryMap] = useState({});
     const [careStates, setCareStates] = useState({});
     const [searchTerm, setSearchTerm] = useState('');
-    const [filterLabel, setFilterLabel] = useState('');
+    const [filterLabel, setFilterLabel] = useState([]);
     const [filterCareStatus, setFilterCareStatus] = useState('all');
     // Nếu là Staff thì mặc định filter đúng tên staff đó
     const [filterStaff, setFilterStaff] = useState(isStaff ? (user?.fullName || user?.userName) : '');
@@ -46,8 +46,7 @@ export default function ChamSocKhachHangPage() {
             const response = await ApiAuth.getListUser();
             const result = response?.DT || response;
             const userList = result?.user || [];
-            const filteredStaff = userList.filter(u => String(u.role).toLowerCase() === 'staff');
-            setStaffList(filteredStaff);
+            setStaffList(userList);
         } catch (error) {
             console.error("Lỗi khi lấy danh sách user:", error);
         }
@@ -59,7 +58,7 @@ export default function ChamSocKhachHangPage() {
         try {
             const params = {
                 search: searchTerm,
-                label: filterLabel,
+                label: filterLabel.join(','),
                 ecosystem: filterEcosystem,
                 page: currentPage,
                 pageSize: pageSize,
@@ -279,6 +278,7 @@ export default function ChamSocKhachHangPage() {
                 <div>
                     <label className="block text-xs font-bold text-slate-600 mb-1">Giai đoạn</label>
                     <SearchableSelect
+                        multiple
                         options={LABELS.map(l => ({ value: l.value, label: l.label }))}
                         value={filterLabel}
                         placeholder="Tất cả giai đoạn"
