@@ -15,8 +15,6 @@ const todayISO = () => {
   return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
 };
 
-const monthStartISO = () => `${todayISO().slice(0, 7)}-01`;
-
 const money = (value) =>
   new Intl.NumberFormat("vi-VN", {
     style: "currency",
@@ -72,15 +70,15 @@ export default function BusinessReportPage() {
   const { user } = useAuth();
   const isAdmin = String(user?.role || "").toLowerCase() === "admin";
 
-  const [from, setFrom] = useState(monthStartISO);
-  const [to, setTo] = useState(todayISO);
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
   const [report, setReport] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   const loadReport = useCallback(async () => {
     if (!isAdmin) return;
-    if (!from || !to || from > to) {
+    if ((from || to) && (!from || !to || from > to)) {
       setError("Vui lòng chọn khoảng ngày hợp lệ.");
       setReport(null);
       setLoading(false);
@@ -89,7 +87,9 @@ export default function BusinessReportPage() {
     try {
       setLoading(true);
       setError("");
-      const response = await ApiDashboard.getBusinessReport({ from, to });
+      const response = await ApiDashboard.getBusinessReport(
+        from && to ? { from, to } : undefined,
+      );
 
       if (response?.EC !== 0) throw new Error(response?.EM || "Không thể tải báo cáo.");
       setReport(response.DT);

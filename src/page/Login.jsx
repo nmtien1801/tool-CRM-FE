@@ -26,7 +26,7 @@ function Login() {
                 localStorage.setItem('userInfo', JSON.stringify(userData));
                 login(userData);
                 // Chuyển hướng đến dashboard sau khi đăng nhập thành công
-                navigate('/marketing');
+                navigate('/crm');
             } else {
                 setError('Tài khoản hoặc mật khẩu không đúng. Vui lòng thử lại.');
             }

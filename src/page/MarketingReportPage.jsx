@@ -219,7 +219,7 @@ export default function MarketingReportPage() {
               </h1>
 
               <p className="mt-1 text-sm text-slate-500">
-                Thống kê khách hàng và doanh thu
+                Thống kê khách hàng
               </p>
             </div>
           </div>
@@ -308,19 +308,7 @@ export default function MarketingReportPage() {
                   </div>
                 </article>
 
-                <MetricCard
-                  label="Doanh thu trong khoảng thời gian đã chọn"
-                  value={report.periodValue}
-                  icon={CalendarDays}
-                  tone="bg-emerald-50 text-emerald-600"
-                />
 
-                <MetricCard
-                  label="Tổng doanh thu"
-                  value={report.lifetimeValue}
-                  icon={CircleDollarSign}
-                  tone="bg-blue-50 text-blue-600"
-                />
               </section>
 
               {/* DANH SÁCH KHÁCH HÀNG */}
