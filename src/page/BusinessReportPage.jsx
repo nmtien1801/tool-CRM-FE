@@ -17,13 +17,13 @@ const money = (value) =>
     maximumFractionDigits: 0,
   }).format(Number(value) || 0);
 
-function MetricCard({ label, value, icon: Icon, tone }) {
+function MetricCard({ label, value, icon: Icon, tone, formatValue = money }) {
   return (
     <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-sm font-medium text-slate-500">{label}</p>
-          <p className="mt-2 text-xl font-bold text-slate-900 sm:text-2xl">{money(value)}</p>
+          <p className="mt-2 text-xl font-bold text-slate-900 sm:text-2xl">{formatValue(value)}</p>
         </div>
         <span className={`rounded-xl p-3 ${tone}`}>
           <Icon className="h-5 w-5" />
@@ -174,6 +174,32 @@ export default function BusinessReportPage() {
                   value={overall.profitBeforeTax}
                   icon={BarChart3}
                   tone="bg-indigo-50 text-indigo-600"
+                />
+                <MetricCard
+                  label="Tổng tiền thu công nợ"
+                  value={overall.totalDebtCollected}
+                  icon={CircleDollarSign}
+                  tone="bg-emerald-50 text-emerald-600"
+                />
+                <MetricCard
+                  label="Tổng tiền trả công nợ"
+                  value={overall.totalDebtPaid}
+                  icon={CircleDollarSign}
+                  tone="bg-rose-50 text-rose-600"
+                />
+                <MetricCard
+                  label="Bình quân ngày thu công nợ"
+                  value={overall.averageCollectionDays}
+                  icon={BarChart3}
+                  tone="bg-indigo-50 text-indigo-600"
+                  formatValue={(value) => `${Number(value || 0).toFixed(1)} ngày`}
+                />
+                <MetricCard
+                  label="Bình quân ngày trả công nợ"
+                  value={overall.averagePaymentDays}
+                  icon={BarChart3}
+                  tone="bg-amber-50 text-amber-600"
+                  formatValue={(value) => `${Number(value || 0).toFixed(1)} ngày`}
                 />
               </div>
             </section>
