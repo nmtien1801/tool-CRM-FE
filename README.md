@@ -15,6 +15,4 @@ npm run dev
 git tag v1.0.0
 git push origin v1.0.0
 
-npx sequelize-cli db:migrate --to migrate_customer_mst_cccd.js
-npx sequelize-cli db:migrate --to migrate_purchase_history_exchange_date.js
-npx sequelize-cli db:migrate --to migrate_expenses.js
+npx sequelize-cli db:migrate --to migrate_debts.js

@@ -8,10 +8,13 @@ import {
   Search,
   Trash2,
   X,
+  Wallet
 } from "lucide-react";
 import ApiExpenses from "../api/ApiExpenses";
+import ApiDebt from "../api/ApiDebt";
 import { useAuth } from "../context/AuthContext";
 import SearchableSelect from "../components/SearchableSelect";
+import ExpensePayableSheet, { getPayablePayments } from "../components/ChiPhi/ExpensePayableSheet";
 
 const ECOSYSTEM_OPTIONS = [
   { value: "CMIC_STUDIO", label: "CMIC STUDIO" },
@@ -102,6 +105,7 @@ export default function ExpensesPage() {
   const [dateTo, setDateTo] = useState("");
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
+  const [payableSheetId, setPayableSheetId] = useState(null);
 
   const formSectionRef = useRef(null);
 
@@ -248,12 +252,66 @@ export default function ExpensesPage() {
     }
   };
 
+  // --- SHEET CÔNG NỢ PHẢI TRẢ ---
+  const payableSheetExpense =
+    expenses.find((item) => String(item.id) === String(payableSheetId)) || null;
+
+  // Component con gọi hàm này; throw lỗi để component con tự hiển thị
+  const handleSavePayablePayments = async (expense, payments, nextPayable) => {
+    const existingPayments = getPayablePayments(expense);
+    const savedPayments = [];
+
+    for (const payment of payments) {
+      const existing = existingPayments.find(
+        (item) => String(item.id) === String(payment.id),
+      );
+      if (existing) {
+        savedPayments.push(existing);
+        continue;
+      }
+
+      const response = await ApiDebt.createDebt({
+        type: "tra",
+        expenseId: expense.id,
+        date: payment.date,
+        amount: payment.amount,
+      });
+      if (response?.EC !== 0) {
+        throw new Error(response?.EM || "Không thể ghi nhận lần trả công nợ.");
+      }
+      savedPayments.push(response.DT);
+    }
+
+    for (const payment of existingPayments) {
+      if (payments.some((item) => String(item.id) === String(payment.id))) {
+        continue;
+      }
+      const response = await ApiDebt.deleteDebt(payment.id);
+      if (response?.EC !== 0) {
+        throw new Error(response?.EM || "Không thể xóa lần trả công nợ.");
+      }
+    }
+
+    setExpenses((current) =>
+      current.map((item) =>
+        String(item.id) === String(expense.id)
+          ? {
+              ...item,
+              payablePayments: savedPayments,
+              payableAmount: nextPayable,
+              isPayable: nextPayable > 0,
+            }
+          : item,
+      ),
+    );
+  };
+
   const inputClass =
     "w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100";
 
   return (
     <main className="min-h-screen bg-slate-50 p-4 text-slate-800 sm:p-6">
-      <div className="mx-auto max-w-[1500px] space-y-5">
+      <div className="m-auto space-y-5">
         {error && (
           <div
             role="alert"
@@ -546,7 +604,7 @@ export default function ExpensesPage() {
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[1350px] text-left text-sm">
+              <table className="w-full text-left text-sm">
                 <thead className="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
                   <tr>
                     <th className="px-4 py-3">Tên chi phí</th>
@@ -557,7 +615,8 @@ export default function ExpensesPage() {
                     <th className="px-4 py-3 text-right">Đơn giá</th>
                     <th className="px-4 py-3 text-right">SL</th>
                     <th className="px-4 py-3 text-right">Tổng chi</th>
-                    <th className="px-4 py-3 text-right">Công nợ</th>
+                    <th className="px-5 py-3 text-right">Công nợ phải trả</th>
+                    <th className="px-4 py-3 text-center">Xem công nợ</th>
                     <th className="px-4 py-3">Thể loại</th>
                     <th className="px-4 py-3">Thanh toán</th>
                     <th className="px-4 py-3">Tình trạng</th>
@@ -599,6 +658,22 @@ export default function ExpensesPage() {
                           ) : (
                             <span className="text-slate-400">—</span>
                           )}
+                        </td>
+                        <td className="px-4 py-3.5 text-center">
+                          <button
+                            type="button"
+                            onClick={() => setPayableSheetId(expense.id)}
+                            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-700 transition hover:bg-amber-100"
+                            title="Xem lịch sử trả công nợ"
+                          >
+                            <Wallet className="h-3.5 w-3.5" />
+                            Xem công nợ
+                            {getPayablePayments(expense).length > 0 && (
+                              <span className="rounded-full bg-amber-600 px-1.5 text-[10px] leading-4 text-white">
+                                {getPayablePayments(expense).length}
+                              </span>
+                            )}
+                          </button>
                         </td>
                         <td className="px-4 py-3.5">
                           <span className="block">{expense.expenseType}</span>
@@ -645,6 +720,14 @@ export default function ExpensesPage() {
           )}
         </section>
       </div>
+
+      <ExpensePayableSheet
+        open={!!payableSheetExpense}
+        expense={payableSheetExpense}
+        onClose={() => setPayableSheetId(null)}
+        onSavePayments={handleSavePayablePayments}
+      />
+
     </main>
   );
 }

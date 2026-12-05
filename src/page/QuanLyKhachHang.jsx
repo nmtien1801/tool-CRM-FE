@@ -1,14 +1,16 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Loader2, Lock, UserPlus, Edit, Trash2, Copy, Eye } from 'lucide-react';
+import { Loader2, Lock, UserPlus, Edit, Trash2, Copy, Eye, Wallet } from 'lucide-react';
 import ExpandableInput from '../components/ExpandableInput';
 import Pagination from '../components/Pagination';
 import ConfirmModal from '../components/CRM/ConfirmModal';
 import SearchableSelect from '../components/SearchableSelect';
 import { useAuth } from '../context/AuthContext';
+import DebtPaymentSheet from '../components/CRM/DebtPaymentSheet';
 
 import ApiAuth from '../api/ApiAuth';
 import ApiCustomer from '../api/ApiCustomer';
 import ApiPurchaseHistory from '../api/ApiPurchaseHistory';
+import ApiDebt from '../api/ApiDebt';
 
 import {
   ECOSYSTEM_OPTIONS,
@@ -43,6 +45,9 @@ const getPromotionAmount = (promotions) =>
     (sum, p) => sum + parseNumericValue(p?.event),
     0
   );
+
+const getDebtPayments = (history) =>
+  (Array.isArray(history?.debtPayments) ? history.debtPayments : []).filter(Boolean);
 
 // Bỏ ký tự phân cách để không phá định dạng chuỗi
 const sanitizeProductName = (s) =>
@@ -154,6 +159,7 @@ export default function CRMSystem() {
   const [showProductModal, setShowProductModal] = useState(false);
   const [productItems, setProductItems] = useState([{ ...EMPTY_PRODUCT_ITEM }]);
   const [viewProducts, setViewProducts] = useState(null);
+  const [debtSheet, setDebtSheet] = useState(null);
 
   // --- BỘ LỌC VÀ PHÂN TRANG ---
   const [crmSearch, setCrmSearch] = useState('');
@@ -909,6 +915,84 @@ export default function CRMSystem() {
     });
   };
 
+  // --- SHEET CÔNG NỢ ---
+  const getLiveHistory = (customer, historyId) => {
+    const fromMap = (historyMap[customer.id] || []).find(
+      (item) => String(item.id) === String(historyId)
+    );
+    if (fromMap) return fromMap;
+    if (customer.purchaseHistory && String(customer.purchaseHistory.id) === String(historyId)) {
+      return customer.purchaseHistory;
+    }
+    return null;
+  };
+
+  const handleOpenDebtSheet = (customer, history) =>
+    setDebtSheet({ customer, historyId: history.id });
+
+  const handleCloseDebtSheet = () => setDebtSheet(null);
+
+  // Component con gọi hàm này; throw lỗi để component con tự hiển thị
+  const handleSaveDebtPayments = async (history, payments, nextDebt) => {
+    const customer = debtSheet?.customer;
+    if (!customer) return;
+
+    const existingPayments = getDebtPayments(history);
+    const savedPayments = [];
+
+    for (const payment of payments) {
+      const existing = existingPayments.find(
+        (item) => String(item.id) === String(payment.id)
+      );
+      if (existing) {
+        savedPayments.push(existing);
+        continue;
+      }
+
+      const response = await ApiDebt.createDebt({
+        type: 'thu',
+        purchaseHistoryId: history.id,
+        date: payment.date,
+        amount: payment.amount
+      });
+      if (response?.EC !== 0) {
+        throw new Error(response?.EM || 'Không thể ghi nhận lần thu công nợ.');
+      }
+      savedPayments.push(response.DT);
+    }
+
+    for (const payment of existingPayments) {
+      if (payments.some((item) => String(item.id) === String(payment.id))) {
+        continue;
+      }
+      const response = await ApiDebt.deleteDebt(payment.id);
+      if (response?.EC !== 0) {
+        throw new Error(response?.EM || 'Không thể xóa lần thu công nợ.');
+      }
+    }
+
+    setHistoryMap((previous) => {
+      const histories = previous[customer.id] || customer.purchaseHistories || [];
+      const updated = {
+        ...history,
+        debtPayments: savedPayments,
+        receivableDebt: nextDebt
+      };
+      const exists = histories.some((item) => String(item.id) === String(history.id));
+      return {
+        ...previous,
+        [customer.id]: exists
+          ? histories.map((item) => (String(item.id) === String(history.id) ? updated : item))
+          : [...histories, updated]
+      };
+    });
+    setReceivableDebtDrafts((previous) => {
+      const next = { ...previous };
+      delete next[history.id];
+      return next;
+    });
+  };
+
   const staffOptions = staffList.map((s) => ({ value: s.fullName, label: s.fullName }));
 
   const flatRows = [];
@@ -1257,8 +1341,8 @@ export default function CRMSystem() {
                           purchaseCount: Math.max(
                             0,
                             (Number(previous.purchaseCount) || 0) +
-                              (selectedDate ? 1 : 0) -
-                              (previous.singleDate ? 1 : 0)
+                            (selectedDate ? 1 : 0) -
+                            (previous.singleDate ? 1 : 0)
                           )
                         }));
                       }}
@@ -1362,7 +1446,7 @@ export default function CRMSystem() {
                   </div>
 
                   <div className="md:col-span-2">
-                    <label className="block text-[10px] font-bold text-rose-600 uppercase mb-1">Công nợ phải trả</label>
+                    <label className="block text-[10px] font-bold text-rose-600 uppercase mb-1">Công nợ phải thu</label>
                     <input
                       type="text"
                       inputMode="numeric"
@@ -1787,7 +1871,7 @@ export default function CRMSystem() {
               </div>
             )}
             <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse min-w-[4450px] table-fixed">
+              <table className="w-full text-left border-collapse min-w-[4600px] table-fixed">
                 <thead>
                   <tr className="bg-slate-50 border-b border-slate-200 text-[10px] font-bold text-slate-600 uppercase tracking-wider">
                     <th className="px-4 py-3.5 text-center w-12">STT</th>
@@ -1802,13 +1886,14 @@ export default function CRMSystem() {
                     </th>
                     <th className="px-4 py-3.5 w-60 bg-indigo-50/20 text-indigo-900">Sản phẩm</th>
                     <th className="px-4 py-3.5 text-center w-36 bg-indigo-50/20 text-indigo-900">Hóa đơn (URL)</th>
-                    <th className="px-4 py-3.5 w-40 bg-indigo-50/20 text-indigo-900">Hạng mục</th>
-                    <th className="px-4 py-3.5 w-32 bg-indigo-50/20 text-indigo-900">Phân loại</th>
                     <th className="px-4 py-3.5 w-32 bg-indigo-50/20 text-indigo-900">Báo giá</th>
                     <th className="px-4 py-3.5 w-32 bg-indigo-50/20 text-indigo-900">Giá chốt</th>
                     <th className="px-4 py-3.5 w-44 text-center">Tổng tiền đã mua</th>
-                    <th className="px-4 py-3.5 w-28 bg-indigo-50/20 text-indigo-900">ADS</th>
                     <th className="px-4 py-3.5 w-36 bg-rose-50/20 text-rose-900">Công nợ phải thu</th>
+                    <th className="px-4 py-3.5 w-36 text-center bg-rose-50/20 text-rose-900">Xem công nợ</th>
+                    <th className="px-4 py-3.5 w-40 bg-indigo-50/20 text-indigo-900">Hạng mục</th>
+                    <th className="px-4 py-3.5 w-32 bg-indigo-50/20 text-indigo-900">Phân loại</th>
+                    <th className="px-4 py-3.5 w-28 bg-indigo-50/20 text-indigo-900">ADS</th>
                     <th className="px-4 py-3.5 w-36 bg-sky-50/20 text-sky-900">Phương thức Thanh toán</th>
                     <th className="px-4 py-3.5 w-36 bg-sky-50/20 text-sky-900">Nguồn khách hàng</th>
                     <th className="px-4 py-3.5 w-44 bg-sky-50/20 text-sky-900">Khách hàng giới thiệu</th>
@@ -2005,27 +2090,6 @@ export default function CRMSystem() {
                             <span className="text-slate-300 italic">Trống</span>
                           )}
                         </td>
-
-                        <td className="px-4 py-4 text-slate-800 font-medium break-words border-l border-slate-200 bg-indigo-50/5">
-                          {history.category || <span className="text-slate-300 italic">Trống</span>}
-                        </td>
-                        <td className="px-4 py-4 text-slate-700 whitespace-nowrap bg-indigo-50/5">
-                          {history.itemType === 'ban' ? (
-                            <span className="bg-indigo-50 border border-indigo-200 text-indigo-700 px-2 py-0.5 rounded-md text-[11px] font-bold">
-                              Bán
-                            </span>
-                          ) : history.itemType === 'dich_vu' ? (
-                            <span className="bg-violet-50 border border-violet-200 text-violet-700 px-2 py-0.5 rounded-md text-[11px] font-bold">
-                              Dịch vụ
-                            </span>
-                          ) : history.itemType === 'ca_2' ? (
-                            <span className="bg-emerald-50 border border-emerald-200 text-emerald-700 px-2 py-0.5 rounded-md text-[11px] font-bold">
-                              Cả 2
-                            </span>
-                          ) : (
-                            <span className="text-slate-300 italic">Trống</span>
-                          )}
-                        </td>
                         <td className="px-4 py-4 text-slate-700 break-words bg-indigo-50/5">
                           {history.quote || <span className="text-slate-300 italic">Trống</span>}
                         </td>
@@ -2047,21 +2111,6 @@ export default function CRMSystem() {
                             <span className="text-slate-400 font-normal text-xs italic">Đang tải...</span>
                           )}
                         </td>
-                        <td className="px-4 py-4 text-center bg-indigo-50/5">
-                          {h?.id ? (
-                            <span
-                              className={`inline-flex rounded-md border px-2 py-1 text-[11px] font-bold ${Boolean(history.ads)
-                                ? 'border-indigo-200 bg-indigo-50 text-indigo-700'
-                                : 'border-slate-200 bg-white text-slate-400'
-                                }`}
-                            >
-                              {Boolean(history.ads) ? 'Có' : 'Không'}
-                            </span>
-                          ) : (
-                            <span className="text-slate-300 italic">---</span>
-                          )}
-                        </td>
-
                         <td className="px-3 py-3 bg-rose-50/5">
                           {h?.id ? (
                             <>
@@ -2091,6 +2140,61 @@ export default function CRMSystem() {
                                 <span className="block text-[10px] text-rose-600">{receivableDebtErrors[h.id]}</span>
                               )}
                             </>
+                          ) : (
+                            <span className="text-slate-300 italic">---</span>
+                          )}
+                        </td>
+                        <td className="px-3 py-3 text-center bg-rose-50/5">
+                          {h?.id ? (
+                            <button
+                              type="button"
+                              onClick={() => handleOpenDebtSheet(cust, h)}
+                              className="inline-flex items-center gap-1.5 bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200 px-2.5 py-1.5 rounded-lg font-semibold transition-all text-[11px] whitespace-nowrap"
+                              title="Xem lịch sử thu công nợ"
+                            >
+                              <Wallet className="w-3.5 h-3.5" />
+                              Xem công nợ
+                              {getDebtPayments(history).length > 0 && (
+                                <span className="bg-rose-600 text-white rounded-full px-1.5 text-[10px] leading-4">
+                                  {getDebtPayments(history).length}
+                                </span>
+                              )}
+                            </button>
+                          ) : (
+                            <span className="text-slate-300 italic">---</span>
+                          )}
+                        </td>
+                        <td className="px-4 py-4 text-slate-800 font-medium break-words border-l border-slate-200 bg-indigo-50/5">
+                          {history.category || <span className="text-slate-300 italic">Trống</span>}
+                        </td>
+                        <td className="px-4 py-4 text-slate-700 whitespace-nowrap bg-indigo-50/5">
+                          {history.itemType === 'ban' ? (
+                            <span className="bg-indigo-50 border border-indigo-200 text-indigo-700 px-2 py-0.5 rounded-md text-[11px] font-bold">
+                              Bán
+                            </span>
+                          ) : history.itemType === 'dich_vu' ? (
+                            <span className="bg-violet-50 border border-violet-200 text-violet-700 px-2 py-0.5 rounded-md text-[11px] font-bold">
+                              Dịch vụ
+                            </span>
+                          ) : history.itemType === 'ca_2' ? (
+                            <span className="bg-emerald-50 border border-emerald-200 text-emerald-700 px-2 py-0.5 rounded-md text-[11px] font-bold">
+                              Cả 2
+                            </span>
+                          ) : (
+                            <span className="text-slate-300 italic">Trống</span>
+                          )}
+                        </td>
+
+                        <td className="px-4 py-4 text-center bg-indigo-50/5">
+                          {h?.id ? (
+                            <span
+                              className={`inline-flex rounded-md border px-2 py-1 text-[11px] font-bold ${Boolean(history.ads)
+                                ? 'border-indigo-200 bg-indigo-50 text-indigo-700'
+                                : 'border-slate-200 bg-white text-slate-400'
+                                }`}
+                            >
+                              {Boolean(history.ads) ? 'Có' : 'Không'}
+                            </span>
                           ) : (
                             <span className="text-slate-300 italic">---</span>
                           )}
@@ -2248,7 +2352,7 @@ export default function CRMSystem() {
                   })}
                   {flatRows.length === 0 && !isLoading && (
                     <tr>
-                      <td colSpan="27" className="text-center py-8 text-slate-400 italic">
+                      <td colSpan="28" className="text-center py-8 text-slate-400 italic">
                         Không tìm thấy giao dịch nào khớp với bộ lọc.
                       </td>
                     </tr>
@@ -2275,6 +2379,14 @@ export default function CRMSystem() {
         confirmText="Xóa"
         onConfirm={() => confirmState?.onConfirm()}
         onCancel={() => setConfirmState(null)}
+      />
+
+      <DebtPaymentSheet
+        open={!!debtSheet}
+        customer={debtSheet?.customer}
+        history={debtSheet ? getLiveHistory(debtSheet.customer, debtSheet.historyId) : null}
+        onClose={handleCloseDebtSheet}
+        onSavePayments={handleSaveDebtPayments}
       />
 
       {viewProducts && (() => {

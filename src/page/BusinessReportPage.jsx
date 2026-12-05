@@ -10,11 +10,6 @@ import { useAuth } from "../context/AuthContext";
 import ApiDashboard from "../api/ApiDashboard";
 import { ECOSYSTEM_OPTIONS } from "./CRM";
 
-const todayISO = () => {
-  const today = new Date();
-  return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
-};
-
 const money = (value) =>
   new Intl.NumberFormat("vi-VN", {
     style: "currency",
@@ -57,7 +52,6 @@ function DashboardDateRange({ from, to, setFrom, setTo }) {
           type="date"
           value={to}
           min={from || undefined}
-          max={todayISO()}
           onChange={(event) => setTo(event.target.value)}
           className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100"
         />
