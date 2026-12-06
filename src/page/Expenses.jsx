@@ -51,6 +51,7 @@ const EMPTY_FORM = {
   quantity: "1",
   expenseType: "",
   payableAmount: "",
+  payableDays: "",
   purchaseDate: "",
   paymentDate: "",
   paymentMethod: "",
@@ -101,6 +102,7 @@ export default function ExpensesPage() {
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState([]);
   const [statusFilter, setStatusFilter] = useState("");
+  const [onlyPayable, setOnlyPayable] = useState(false);
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [editingId, setEditingId] = useState(null);
@@ -149,11 +151,12 @@ export default function ExpensesPage() {
       return (
         matchesSearch &&
         matchesDate &&
+        (!onlyPayable || Number(item.payableAmount) > 0) &&
         (categoryFilter.length === 0 || categoryFilter.includes(item.category)) &&
         (!statusFilter || item.status === statusFilter)
       );
     });
-  }, [expenses, search, categoryFilter, statusFilter, dateFrom, dateTo]);
+  }, [expenses, search, categoryFilter, statusFilter, onlyPayable, dateFrom, dateTo]);
 
   if (!user || !isAdmin) {
     return (
@@ -186,6 +189,7 @@ export default function ExpensesPage() {
       quantity: cleanNumber(expense.quantity) || "1",
       expenseType: expense.expenseType || "",
       payableAmount: cleanNumber(expense.payableAmount),
+      payableDays: cleanNumber(expense.payableDays),
       purchaseDate: expense.purchaseDate ? String(expense.purchaseDate).slice(0, 10) : "",
       paymentDate: expense.paymentDate ? String(expense.paymentDate).slice(0, 10) : "",
       paymentMethod: expense.paymentMethod || "",
@@ -218,6 +222,7 @@ export default function ExpensesPage() {
         unitCost: Number(form.unitCost),
         quantity: Number(form.quantity),
         payableAmount: payableVal,
+        payableDays: form.payableDays === "" ? 0 : Number(form.payableDays),
         isPayable: payableVal > 0,
       };
       const response = editingId
@@ -296,11 +301,11 @@ export default function ExpensesPage() {
       current.map((item) =>
         String(item.id) === String(expense.id)
           ? {
-              ...item,
-              payablePayments: savedPayments,
-              payableAmount: nextPayable,
-              isPayable: nextPayable > 0,
-            }
+            ...item,
+            payablePayments: savedPayments,
+            payableAmount: nextPayable,
+            isPayable: nextPayable > 0,
+          }
           : item,
       ),
     );
@@ -447,6 +452,18 @@ export default function ExpensesPage() {
                 />
               </ExpenseField>
 
+              <ExpenseField label="Số ngày phải trả">
+                <input
+                  type="number"
+                  min="0"
+                  step="1"
+                  value={form.payableDays}
+                  onChange={(event) => setForm({ ...form, payableDays: event.target.value })}
+                  placeholder="0"
+                  className={inputClass}
+                />
+              </ExpenseField>
+
               <ExpenseField label="Tình trạng *">
                 <SearchableSelect
                   options={STATUS_OPTIONS}
@@ -534,54 +551,84 @@ export default function ExpensesPage() {
         <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
           <div className="flex flex-col gap-3 border-b border-slate-100 p-4 lg:flex-row lg:items-center lg:justify-between">
             <h2 className="font-bold text-slate-900">Danh sách khoản chi</h2>
-            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
-              <div className="relative">
-                <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-center">
+              {/* Tìm kiếm */}
+              <div className="relative min-w-0 lg:col-span-1">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
                 <input
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
                   placeholder="Tìm tên, nguồn hàng..."
-                  className={`${inputClass} pl-9`}
+                  className={`${inputClass} w-full pl-9`}
                 />
               </div>
-              <SearchableSelect
-                multiple
-                options={CATEGORY_OPTIONS}
-                value={categoryFilter || []}
-                placeholder="Tất cả hạng mục"
-                onChange={(value) => setCategoryFilter(value)}
-                className="w-full"
-              />
-              <SearchableSelect
-                options={STATUS_OPTIONS}
-                value={statusFilter || ""}
-                placeholder="Tất cả tình trạng"
-                onChange={(value) => setStatusFilter(value)}
-                className="w-full"
-              />
+
+              {/* Công nợ */}
+              <label className="flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 cursor-pointer hover:bg-slate-50 transition">
+                <input
+                  type="checkbox"
+                  checked={onlyPayable}
+                  onChange={(event) => setOnlyPayable(event.target.checked)}
+                  className="h-4 w-4 shrink-0 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+                />
+                <span className="text-sm font-medium text-slate-700 whitespace-nowrap">
+                  Công nợ
+                </span>
+              </label>
+
+              {/* Hạng mục */}
+              <div className="min-w-0">
+                <SearchableSelect
+                  multiple
+                  options={CATEGORY_OPTIONS}
+                  value={categoryFilter || []}
+                  placeholder="Tất cả hạng mục"
+                  onChange={(value) => setCategoryFilter(value)}
+                  className="w-full"
+                />
+              </div>
+
+              {/* Tình trạng */}
+              <div className="min-w-0">
+                <SearchableSelect
+                  options={STATUS_OPTIONS}
+                  value={statusFilter || ""}
+                  placeholder="Tất cả tình trạng"
+                  onChange={(value) => setStatusFilter(value)}
+                  className="w-full"
+                />
+              </div>
+
+              {/* Từ ngày */}
               <input
                 type="date"
                 value={dateFrom}
                 max={dateTo || undefined}
                 onChange={(event) => setDateFrom(event.target.value)}
                 title="Từ ngày trả tiền"
-                className={inputClass}
+                className={`${inputClass} w-full min-w-0`}
               />
-              <div className="flex gap-2">
+
+              {/* Đến ngày + Xóa */}
+              <div className="flex min-w-0 gap-2">
                 <input
                   type="date"
                   value={dateTo}
                   min={dateFrom || undefined}
                   onChange={(event) => setDateTo(event.target.value)}
                   title="Đến ngày trả tiền"
-                  className={inputClass}
+                  className={`${inputClass} w-full min-w-0`}
                 />
+
                 {(dateFrom || dateTo) && (
                   <button
                     type="button"
-                    onClick={() => { setDateFrom(""); setDateTo(""); }}
+                    onClick={() => {
+                      setDateFrom("");
+                      setDateTo("");
+                    }}
                     aria-label="Xóa lọc ngày"
-                    className="rounded-xl border border-slate-200 px-3 text-slate-500 hover:bg-slate-50"
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 text-slate-500 transition hover:border-red-200 hover:bg-red-50 hover:text-red-500"
                   >
                     <X className="h-4 w-4" />
                   </button>
@@ -615,6 +662,7 @@ export default function ExpensesPage() {
                     <th className="px-4 py-3 text-right">Đơn giá</th>
                     <th className="px-4 py-3 text-right">SL</th>
                     <th className="px-4 py-3 text-right">Tổng chi</th>
+                    <th className="px-4 py-3 text-right">Số ngày phải trả</th>
                     <th className="px-5 py-3 text-right">Công nợ phải trả</th>
                     <th className="px-4 py-3 text-center">Xem công nợ</th>
                     <th className="px-4 py-3">Thể loại</th>
@@ -649,6 +697,9 @@ export default function ExpensesPage() {
                         <td className="px-4 py-3.5 text-right tabular-nums">{expense.quantity}</td>
                         <td className="px-4 py-3.5 text-right font-bold text-slate-900 tabular-nums">
                           {money(expense.totalCost)}
+                        </td>
+                        <td className="px-4 py-3.5 text-right tabular-nums">
+                          {Number(expense.payableDays) || 0}
                         </td>
                         <td className="px-4 py-3.5 text-right tabular-nums">
                           {payableAmount > 0 ? (

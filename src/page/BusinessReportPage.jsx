@@ -188,14 +188,14 @@ export default function BusinessReportPage() {
                   tone="bg-rose-50 text-rose-600"
                 />
                 <MetricCard
-                  label="Bình quân ngày thu công nợ"
+                  label="Ngày thu công nợ bình quân"
                   value={overall.averageCollectionDays}
                   icon={BarChart3}
                   tone="bg-indigo-50 text-indigo-600"
                   formatValue={(value) => `${Number(value || 0).toFixed(1)} ngày`}
                 />
                 <MetricCard
-                  label="Bình quân ngày trả công nợ"
+                  label="Ngày trả công nợ bình quân"
                   value={overall.averagePaymentDays}
                   icon={BarChart3}
                   tone="bg-amber-50 text-amber-600"
@@ -210,32 +210,41 @@ export default function BusinessReportPage() {
                 {ecosystemRows.map((item) => (
                   <article key={item.ecosystem} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                     <h3 className="mb-4 font-bold text-slate-900">{item.label}</h3>
-                    <dl className="grid grid-cols-2 gap-3 text-sm">
-                      <div className="rounded-xl bg-slate-50 p-3">
+                    <dl className="grid grid-cols-6 gap-3 text-sm">
+                      {/* Hàng 1: 3 cột */}
+                      <div className="col-span-2 rounded-xl bg-slate-50 p-3">
                         <dt className="text-xs text-slate-500">Tổng doanh thu</dt>
                         <dd className="mt-1 font-bold">{money(item.revenue)}</dd>
                       </div>
-                      <div className="rounded-xl bg-slate-50 p-3">
+
+                      <div className="col-span-2 rounded-xl bg-slate-50 p-3">
                         <dt className="text-xs text-slate-500">Tổng chi phí</dt>
                         <dd className="mt-1 font-bold">{money(item.totalCost)}</dd>
                       </div>
-                      <div className="rounded-xl bg-indigo-50 p-3">
-                        <dt className="text-xs text-indigo-700">Chi phí vốn</dt>
-                        <dd className="mt-1 font-bold text-indigo-900">{money(item.grossCost)}</dd>
-                      </div>
-                      <div className="rounded-xl bg-indigo-50 p-3">
+
+                      <div className="col-span-2 rounded-xl bg-indigo-50 p-3">
                         <dt className="text-xs text-indigo-700">Lợi nhuận gộp</dt>
                         <dd className="mt-1 font-bold text-indigo-900">{money(item.grossProfit)}</dd>
                       </div>
-                      <div className="rounded-xl bg-slate-50 p-3">
+
+                      {/* Hàng 2: 2 cột */}
+                      <div className="col-span-3 rounded-xl bg-indigo-50 p-3">
+                        <dt className="text-xs text-indigo-700">Chi phí vốn</dt>
+                        <dd className="mt-1 font-bold text-indigo-900">{money(item.grossCost)}</dd>
+                      </div>
+
+                      <div className="col-span-3 rounded-xl bg-slate-50 p-3">
                         <dt className="text-xs text-slate-500">Chi phí vận hành</dt>
                         <dd className="mt-1 font-bold">{money(item.operatingCost)}</dd>
                       </div>
-                      <div className="rounded-xl bg-slate-50 p-3">
+
+                      {/* Hàng 3: 2 cột */}
+                      <div className="col-span-3 rounded-xl bg-slate-50 p-3">
                         <dt className="text-xs text-slate-500">Chi phí quản lý chung</dt>
                         <dd className="mt-1 font-bold">{money(item.managementCost)}</dd>
                       </div>
-                      <div className="rounded-xl bg-slate-50 p-3">
+
+                      <div className="col-span-3 rounded-xl bg-slate-50 p-3">
                         <dt className="text-xs text-slate-500">Chi phí đầu tư</dt>
                         <dd className="mt-1 font-bold">{money(item.unclassifiedCost)}</dd>
                       </div>

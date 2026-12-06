@@ -148,6 +148,7 @@ export default function CRMSystem() {
     quote: '',
     price: 0,
     receivableDebt: 0,
+    receivableDays: 0,
     rentalDays: 0,
     paymentMethod: '',
     customerSource: '',
@@ -179,6 +180,9 @@ export default function CRMSystem() {
   const [receivableDebtDrafts, setReceivableDebtDrafts] = useState({});
   const [savingReceivableDebtIds, setSavingReceivableDebtIds] = useState({});
   const [receivableDebtErrors, setReceivableDebtErrors] = useState({});
+  const [receivableDaysDrafts, setReceivableDaysDrafts] = useState({});
+  const [savingReceivableDaysIds, setSavingReceivableDaysIds] = useState({});
+  const [receivableDaysErrors, setReceivableDaysErrors] = useState({});
 
   const handleMacTextPaste = (e, currentValue, onUpdate, { numeric = false } = {}) => {
     e.stopPropagation();
@@ -449,6 +453,7 @@ export default function CRMSystem() {
       quote: '',
       price: 0,
       receivableDebt: 0,
+      receivableDays: 0,
       rentalDays: 0,
       paymentMethod: '',
       customerSource: '',
@@ -476,6 +481,12 @@ export default function CRMSystem() {
 
     if (!cleanProduct) {
       setFormError('Vui lòng nhập Tên sản phẩm dịch vụ cho hàng này!');
+      return;
+    }
+    const receivableDays =
+      formData.receivableDays === "" ? 0 : Number(formData.receivableDays);
+    if (!Number.isSafeInteger(receivableDays) || receivableDays < 0) {
+      setFormError("Số ngày phải thu phải là số nguyên không âm.");
       return;
     }
     setFormError('');
@@ -513,6 +524,7 @@ export default function CRMSystem() {
       quote: formatVND(salePrice),
       price: salePrice - discountAmount,
       receivableDebt: parseNumericValue(formData.receivableDebt),
+      receivableDays,
       rentalDays: rentalDaysValue,
       paymentMethod: formData.paymentMethod || '',
       customerSource: formData.customerSource || '',
@@ -707,6 +719,7 @@ export default function CRMSystem() {
       quote: '',
       price: 0,
       receivableDebt: 0,
+      receivableDays: 0,
       rentalDays: 0,
       paymentMethod: '',
       customerSource: '',
@@ -761,6 +774,7 @@ export default function CRMSystem() {
       quote: history.quote || '',
       price: parseNumericValue(history.price),
       receivableDebt: parseNumericValue(history.receivableDebt),
+      receivableDays: Number(history.receivableDays) || 0,
       rentalDays: Number(history.rentalDays) || 0,
       paymentMethod: history.paymentMethod || '',
       customerSource: history.customerSource || '',
@@ -841,6 +855,68 @@ export default function CRMSystem() {
       }));
     } finally {
       setSavingReceivableDebtIds((previous) => {
+        const next = { ...previous };
+        delete next[history.id];
+        return next;
+      });
+    }
+  };
+
+  const handleSaveReceivableDays = async (customer, history) => {
+    const rawValue = String(
+      receivableDaysDrafts[history.id] ?? history.receivableDays ?? 0,
+    );
+    const receivableDays = rawValue.trim() === "" ? 0 : Number(rawValue);
+    if (!Number.isSafeInteger(receivableDays) || receivableDays < 0) {
+      setReceivableDaysErrors((previous) => ({
+        ...previous,
+        [history.id]: "Nhập số ngày nguyên không âm.",
+      }));
+      return;
+    }
+
+    if (receivableDays === Number(history.receivableDays ?? 0)) {
+      setReceivableDaysDrafts((previous) => {
+        const next = { ...previous };
+        delete next[history.id];
+        return next;
+      });
+      return;
+    }
+
+    setSavingReceivableDaysIds((previous) => ({ ...previous, [history.id]: true }));
+    setReceivableDaysErrors((previous) => ({ ...previous, [history.id]: "" }));
+    try {
+      const response = await ApiPurchaseHistory.updatePurchaseHistory(history.id, {
+        receivableDays,
+      });
+      const res = response?.data || response;
+      if (res?.EC !== undefined && res.EC !== 0) {
+        throw new Error(res.EM || "Không thể cập nhật số ngày phải thu.");
+      }
+
+      setHistoryMap((previous) => {
+        const histories = previous[customer.id] || customer.purchaseHistories || [];
+        return {
+          ...previous,
+          [customer.id]: histories.map((item) =>
+            item.id === history.id ? { ...item, receivableDays } : item,
+          ),
+        };
+      });
+      setReceivableDaysDrafts((previous) => {
+        const next = { ...previous };
+        delete next[history.id];
+        return next;
+      });
+    } catch (error) {
+      console.error("Lỗi cập nhật số ngày phải thu:", error);
+      setReceivableDaysErrors((previous) => ({
+        ...previous,
+        [history.id]: error.message || "Không lưu được. Vui lòng thử lại.",
+      }));
+    } finally {
+      setSavingReceivableDaysIds((previous) => {
         const next = { ...previous };
         delete next[history.id];
         return next;
@@ -1410,7 +1486,7 @@ export default function CRMSystem() {
                   </div>
                 </div>
 
-                {/* Dòng 2 (12 cột): Phân loại (2) - Báo giá (2) - Giá chốt (2) - Công nợ (2) - Khuyến mãi (4) */}
+                {/* Dòng 2: thông tin giao dịch, công nợ và chiết khấu */}
                 <div className="grid grid-cols-1 md:grid-cols-12 gap-3 pt-1 items-start">
                   <div className="md:col-span-2">
                     <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Phân loại</label>
@@ -1470,7 +1546,28 @@ export default function CRMSystem() {
                     />
                   </div>
 
-                  <div className="md:col-span-4">
+                  <div className="md:col-span-2">
+                    <label className="block text-[10px] font-bold text-rose-600 uppercase mb-1">
+                      Số ngày phải thu
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      step="1"
+                      placeholder="0"
+                      className="w-full bg-white border border-rose-200 rounded-xl px-3 py-2 text-xs font-semibold text-rose-700 focus:outline-none focus:ring-2 focus:ring-rose-400"
+                      value={formData.receivableDays ?? 0}
+                      onChange={(event) =>
+                        setFormData({
+                          ...formData,
+                          receivableDays:
+                            event.target.value === "" ? "" : Number(event.target.value),
+                        })
+                      }
+                    />
+                  </div>
+
+                  <div className="md:col-span-2">
                     <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">
                       Chiết khấu (VNĐ)
                     </label>
@@ -1871,7 +1968,7 @@ export default function CRMSystem() {
               </div>
             )}
             <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse min-w-[4600px] table-fixed">
+              <table className="w-full text-left border-collapse min-w-[4800px] table-fixed">
                 <thead>
                   <tr className="bg-slate-50 border-b border-slate-200 text-[10px] font-bold text-slate-600 uppercase tracking-wider">
                     <th className="px-4 py-3.5 text-center w-12">STT</th>
@@ -1890,6 +1987,7 @@ export default function CRMSystem() {
                     <th className="px-4 py-3.5 w-32 bg-indigo-50/20 text-indigo-900">Giá chốt</th>
                     <th className="px-4 py-3.5 w-44 text-center">Tổng tiền đã mua</th>
                     <th className="px-4 py-3.5 w-36 bg-rose-50/20 text-rose-900">Công nợ phải thu</th>
+                    <th className="px-4 py-3.5 w-32 bg-rose-50/20 text-rose-900">Số ngày phải thu</th>
                     <th className="px-4 py-3.5 w-36 text-center bg-rose-50/20 text-rose-900">Xem công nợ</th>
                     <th className="px-4 py-3.5 w-40 bg-indigo-50/20 text-indigo-900">Hạng mục</th>
                     <th className="px-4 py-3.5 w-32 bg-indigo-50/20 text-indigo-900">Phân loại</th>
@@ -2138,6 +2236,44 @@ export default function CRMSystem() {
                               )}
                               {receivableDebtErrors[h.id] && (
                                 <span className="block text-[10px] text-rose-600">{receivableDebtErrors[h.id]}</span>
+                              )}
+                            </>
+                          ) : (
+                            <span className="text-slate-300 italic">---</span>
+                          )}
+                        </td>
+                        <td className="px-3 py-3 bg-rose-50/5">
+                          {h?.id ? (
+                            <>
+                              <input
+                                type="number"
+                                min="0"
+                                step="1"
+                                aria-label={`Số ngày phải thu của ${cust.fullName || 'khách hàng'}`}
+                                title="Nhập số ngày phải thu"
+                                value={receivableDaysDrafts[h.id] ?? h.receivableDays ?? 0}
+                                disabled={Boolean(savingReceivableDaysIds[h.id])}
+                                onChange={(event) => {
+                                  const value = event.target.value;
+                                  setReceivableDaysDrafts((previous) => ({
+                                    ...previous,
+                                    [h.id]: value,
+                                  }));
+                                  setReceivableDaysErrors((previous) => ({
+                                    ...previous,
+                                    [h.id]: "",
+                                  }));
+                                }}
+                                onBlur={() => handleSaveReceivableDays(cust, h)}
+                                className="w-full min-w-[84px] bg-white border border-rose-200 rounded-lg px-2 py-1.5 text-xs font-semibold text-rose-800 focus:outline-none focus:ring-2 focus:ring-rose-400 disabled:bg-slate-100"
+                              />
+                              {savingReceivableDaysIds[h.id] && (
+                                <span className="text-[10px] text-slate-500">Đang lưu...</span>
+                              )}
+                              {receivableDaysErrors[h.id] && (
+                                <span className="block text-[10px] text-rose-600">
+                                  {receivableDaysErrors[h.id]}
+                                </span>
                               )}
                             </>
                           ) : (
