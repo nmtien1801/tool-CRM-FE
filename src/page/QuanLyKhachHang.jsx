@@ -486,7 +486,7 @@ export default function CRMSystem() {
     const receivableDays =
       formData.receivableDays === "" ? 0 : Number(formData.receivableDays);
     if (!Number.isSafeInteger(receivableDays) || receivableDays < 0) {
-      setFormError("Số ngày phải thu phải là số nguyên không âm.");
+      setFormError("Số ngày thu hồi công nợ phải là số nguyên không âm.");
       return;
     }
     setFormError('');
@@ -892,7 +892,7 @@ export default function CRMSystem() {
       });
       const res = response?.data || response;
       if (res?.EC !== undefined && res.EC !== 0) {
-        throw new Error(res.EM || "Không thể cập nhật số ngày phải thu.");
+        throw new Error(res.EM || "Không thể cập nhật số ngày thu hồi công nợ.");
       }
 
       setHistoryMap((previous) => {
@@ -910,7 +910,7 @@ export default function CRMSystem() {
         return next;
       });
     } catch (error) {
-      console.error("Lỗi cập nhật số ngày phải thu:", error);
+      console.error("Lỗi cập nhật số ngày thu hồi công nợ:", error);
       setReceivableDaysErrors((previous) => ({
         ...previous,
         [history.id]: error.message || "Không lưu được. Vui lòng thử lại.",
@@ -1548,7 +1548,7 @@ export default function CRMSystem() {
 
                   <div className="md:col-span-2">
                     <label className="block text-[10px] font-bold text-rose-600 uppercase mb-1">
-                      Số ngày phải thu
+                      Số ngày thu hồi công nợ
                     </label>
                     <input
                       type="number"
@@ -1987,7 +1987,7 @@ export default function CRMSystem() {
                     <th className="px-4 py-3.5 w-32 bg-indigo-50/20 text-indigo-900">Giá chốt</th>
                     <th className="px-4 py-3.5 w-44 text-center">Tổng tiền đã mua</th>
                     <th className="px-4 py-3.5 w-36 bg-rose-50/20 text-rose-900">Công nợ phải thu</th>
-                    <th className="px-4 py-3.5 w-32 bg-rose-50/20 text-rose-900">Số ngày phải thu</th>
+                    <th className="px-4 py-3.5 w-32 bg-rose-50/20 text-rose-900">Số ngày thu hồi công nợ</th>
                     <th className="px-4 py-3.5 w-36 text-center bg-rose-50/20 text-rose-900">Xem công nợ</th>
                     <th className="px-4 py-3.5 w-40 bg-indigo-50/20 text-indigo-900">Hạng mục</th>
                     <th className="px-4 py-3.5 w-32 bg-indigo-50/20 text-indigo-900">Phân loại</th>
@@ -2209,37 +2209,20 @@ export default function CRMSystem() {
                             <span className="text-slate-400 font-normal text-xs italic">Đang tải...</span>
                           )}
                         </td>
-                        <td className="px-3 py-3 bg-rose-50/5">
+                        <td className="px-4 py-4 text-center font-bold text-rose-600 text-sm">
                           {h?.id ? (
-                            <>
-                              <input
-                                type="text"
-                                inputMode="numeric"
-                                aria-label={`Công nợ phải thu của ${cust.fullName || 'khách hàng'}`}
-                                title="Nhập số tiền khách hàng còn nợ"
-                                value={receivableDebtDrafts[h.id] ?? h.receivableDebt ?? 0}
-                                disabled={Boolean(savingReceivableDebtIds[h.id])}
-                                onChange={(event) => handleReceivableDebtChange(h.id, event.target.value)}
-                                onPaste={(event) =>
-                                  handleMacTextPaste(
-                                    event,
-                                    receivableDebtDrafts[h.id] ?? h.receivableDebt ?? 0,
-                                    (val) => handleReceivableDebtChange(h.id, String(val)),
-                                    { numeric: true }
-                                  )
-                                }
-                                onBlur={() => handleSaveReceivableDebt(cust, h)}
-                                className="w-full min-w-[100px] bg-white border border-rose-200 rounded-lg px-2 py-1.5 text-xs font-semibold text-rose-800 focus:outline-none focus:ring-2 focus:ring-rose-400 disabled:bg-slate-100"
-                              />
-                              {savingReceivableDebtIds[h.id] && (
-                                <span className="text-[10px] text-slate-500">Đang lưu...</span>
-                              )}
-                              {receivableDebtErrors[h.id] && (
-                                <span className="block text-[10px] text-rose-600">{receivableDebtErrors[h.id]}</span>
-                              )}
-                            </>
+                            receivableDebtDrafts[h.id] !== undefined || h.receivableDebt !== undefined ? (
+                              new Intl.NumberFormat('vi-VN', {
+                                style: 'currency',
+                                currency: 'VND',
+                              }).format(receivableDebtDrafts[h.id] ?? h.receivableDebt ?? 0)
+                            ) : (
+                              <span className="text-slate-400 font-normal text-xs italic">
+                                Đang tải...
+                              </span>
+                            )
                           ) : (
-                            <span className="text-slate-300 italic">---</span>
+                            <span className="text-slate-300 font-normal">---</span>
                           )}
                         </td>
                         <td className="px-3 py-3 bg-rose-50/5">
@@ -2249,8 +2232,8 @@ export default function CRMSystem() {
                                 type="number"
                                 min="0"
                                 step="1"
-                                aria-label={`Số ngày phải thu của ${cust.fullName || 'khách hàng'}`}
-                                title="Nhập số ngày phải thu"
+                                aria-label={`Số ngày thu hồi công nợ của ${cust.fullName || 'khách hàng'}`}
+                                title="Nhập số ngày thu hồi công nợ"
                                 value={receivableDaysDrafts[h.id] ?? h.receivableDays ?? 0}
                                 disabled={Boolean(savingReceivableDaysIds[h.id])}
                                 onChange={(event) => {

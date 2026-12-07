@@ -176,26 +176,38 @@ export default function BusinessReportPage() {
                   tone="bg-indigo-50 text-indigo-600"
                 />
                 <MetricCard
-                  label="Tổng tiền thu công nợ"
+                  label="Công nợ đã thu"
                   value={overall.totalDebtCollected}
                   icon={CircleDollarSign}
                   tone="bg-emerald-50 text-emerald-600"
                 />
                 <MetricCard
-                  label="Tổng tiền trả công nợ"
+                  label="Công nợ đã trả"
                   value={overall.totalDebtPaid}
                   icon={CircleDollarSign}
                   tone="bg-rose-50 text-rose-600"
                 />
                 <MetricCard
-                  label="Ngày thu công nợ bình quân"
+                  label="Tổng công nợ phải thu"
+                  value={overall.totalReceivableDebt}
+                  icon={CircleDollarSign}
+                  tone="bg-emerald-50 text-emerald-600"
+                />
+                <MetricCard
+                  label="Tổng công nợ phải trả"
+                  value={overall.totalPayableDebt}
+                  icon={CircleDollarSign}
+                  tone="bg-rose-50 text-rose-600"
+                />
+                <MetricCard
+                  label="Số ngày bình quân thu hồi công nợ"
                   value={overall.averageCollectionDays}
                   icon={BarChart3}
                   tone="bg-indigo-50 text-indigo-600"
                   formatValue={(value) => `${Number(value || 0).toFixed(1)} ngày`}
                 />
                 <MetricCard
-                  label="Ngày trả công nợ bình quân"
+                  label="Số ngày bình quân tất toán công nợ"
                   value={overall.averagePaymentDays}
                   icon={BarChart3}
                   tone="bg-amber-50 text-amber-600"
@@ -247,6 +259,17 @@ export default function BusinessReportPage() {
                       <div className="col-span-3 rounded-xl bg-slate-50 p-3">
                         <dt className="text-xs text-slate-500">Chi phí đầu tư</dt>
                         <dd className="mt-1 font-bold">{money(item.unclassifiedCost)}</dd>
+                      </div>
+
+                      {/* Hàng 4: công nợ còn phải thu/trả */}
+                      <div className="col-span-3 rounded-xl bg-emerald-50 p-3">
+                        <dt className="text-xs text-emerald-700">Tổng công nợ phải thu</dt>
+                        <dd className="mt-1 font-bold text-emerald-900">{money(item.totalReceivableDebt)}</dd>
+                      </div>
+
+                      <div className="col-span-3 rounded-xl bg-rose-50 p-3">
+                        <dt className="text-xs text-rose-700">Tổng công nợ phải trả</dt>
+                        <dd className="mt-1 font-bold text-rose-900">{money(item.totalPayableDebt)}</dd>
                       </div>
                     </dl>
                     <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-4 text-sm">

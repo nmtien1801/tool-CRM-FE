@@ -650,19 +650,19 @@ export default function ExpensesPage() {
               </p>
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead className="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
+            <div className="w-full overflow-x-auto rounded-xl border border-slate-200">
+              <table className="w-full min-w-[1800px] text-left text-sm whitespace-nowrap">
+                <thead className="bg-slate-50 text-xs font-semibold uppercase tracking-wide">
                   <tr>
                     <th className="px-4 py-3">Tên chi phí</th>
                     <th className="px-4 py-3">Hạng mục</th>
                     <th className="px-4 py-3">Nguồn hàng</th>
                     <th className="px-4 py-3">Ngày nhập hàng</th>
                     <th className="px-4 py-3">Ngày trả tiền</th>
+                    <th className="px-4 py-3 text-right">Số ngày phải trả</th>
                     <th className="px-4 py-3 text-right">Đơn giá</th>
                     <th className="px-4 py-3 text-right">SL</th>
                     <th className="px-4 py-3 text-right">Tổng chi</th>
-                    <th className="px-4 py-3 text-right">Số ngày phải trả</th>
                     <th className="px-5 py-3 text-right">Công nợ phải trả</th>
                     <th className="px-4 py-3 text-center">Xem công nợ</th>
                     <th className="px-4 py-3">Thể loại</th>
@@ -692,14 +692,14 @@ export default function ExpensesPage() {
                         <td className="px-4 py-3.5">{dateLabel(expense.purchaseDate)}</td>
                         <td className="px-4 py-3.5">{dateLabel(expense.paymentDate)}</td>
                         <td className="px-4 py-3.5 text-right tabular-nums">
+                          {Number(expense.payableDays) || 0}
+                        </td>
+                        <td className="px-4 py-3.5 text-right tabular-nums">
                           {money(expense.unitCost)}
                         </td>
                         <td className="px-4 py-3.5 text-right tabular-nums">{expense.quantity}</td>
                         <td className="px-4 py-3.5 text-right font-bold text-slate-900 tabular-nums">
                           {money(expense.totalCost)}
-                        </td>
-                        <td className="px-4 py-3.5 text-right tabular-nums">
-                          {Number(expense.payableDays) || 0}
                         </td>
                         <td className="px-4 py-3.5 text-right tabular-nums">
                           {payableAmount > 0 ? (
