@@ -1945,7 +1945,7 @@ export default function CRMSystem() {
                 className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-normal text-slate-700"
               />
             </label>
-            <div className="flex items-center gap-1.5 text-xs text-slate-500 ml-auto">
+            <div className="flex flex-col gap-1 text-[10px] font-bold text-slate-500 uppercase">
               <span>Hiển thị:</span>
               <SearchableSelect
                 options={[5, 10, 20, 50].map((size) => ({ value: size, label: `${size} dòng` }))}
@@ -1956,6 +1956,7 @@ export default function CRMSystem() {
                   setCurrentPage(1);
                 }}
                 className="w-[120px]"
+                clearable={false}
               />
             </div>
           </div>

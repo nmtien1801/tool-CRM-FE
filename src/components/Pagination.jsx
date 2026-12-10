@@ -6,7 +6,8 @@ export default function Pagination({
   setCurrentPage,
   pageSize,
   totalItems,
-  totalPages
+  totalPages,
+  itemLabel = 'giao dịch'
 }) {
   // Tính toán vị trí hiển thị dòng dữ liệu
   const fromItem = totalItems === 0 ? 0 : (currentPage - 1) * pageSize + 1;
@@ -18,7 +19,7 @@ export default function Pagination({
       <div className="text-xs font-medium text-slate-500">
         Hiển thị từ <span className="font-semibold text-slate-700">{fromItem}</span> đến{' '}
         <span className="font-semibold text-slate-700">{toItem}</span> trong tổng số{' '}
-        <span className="font-semibold text-slate-700">{totalItems}</span> giao dịch
+        <span className="font-semibold text-slate-700">{totalItems}</span> {itemLabel}
       </div>
 
       {/* Khối các nút chuyển trang */}

@@ -130,6 +130,7 @@ export default function MarketingReportPage() {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
 
+  const [ecosystem, setEcosystem] = useState("");
   const [label, setLabel] = useState([]);
   const [ads, setAds] = useState(false);
 
@@ -159,6 +160,7 @@ export default function MarketingReportPage() {
       const response = await ApiDashboard.getMarketingReport({
         from: from || null,
         to: to || null,
+        ecosystem,
         label: label.length ? label.join(',') : null,
         ads: ads ? "true" : "",
       });
@@ -179,7 +181,7 @@ export default function MarketingReportPage() {
     } finally {
       setLoading(false);
     }
-  }, [from, to, label, ads, hasAccess]);
+  }, [from, to, ecosystem, label, ads, hasAccess]);
 
   // Tự động tải lại khi thay đổi bộ lọc
   useEffect(() => {
@@ -225,6 +227,23 @@ export default function MarketingReportPage() {
           </div>
 
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+
+            {/* HỆ SINH THÁI */}
+            <label className="block">
+              <span className="mb-1.5 block text-xs font-semibold text-slate-600">
+                Hệ sinh thái
+              </span>
+
+              <SearchableSelect
+                options={[
+                  { value: "", label: "Tất cả hệ sinh thái" },
+                  ...allowedEcosystems,
+                ]}
+                value={ecosystem}
+                placeholder="Tất cả hệ sinh thái"
+                onChange={setEcosystem}
+              />
+            </label>
 
             {/* ADS */}
             <label
@@ -331,8 +350,10 @@ export default function MarketingReportPage() {
                     {ads ? " (lọc đơn từ Ads)" : ""}.
                     {" "}Số lần mua chỉ tính theo ngày mua (date).
                     {" "}Hệ sinh thái:{" "}
-                    {allowedEcosystems.map((item) => item.label).join(", ") ||
-                      "chưa được phân công"}.
+                    {ecosystem
+                      ? allowedEcosystems.find((item) => item.value === ecosystem)?.label || ecosystem
+                      : allowedEcosystems.map((item) => item.label).join(", ") ||
+                        "chưa được phân công"}.
                   </p>
                 </div>
 
