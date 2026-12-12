@@ -323,6 +323,22 @@ export default function ExpensesPage() {
       }
     }
 
+    const hasPayableDebt =
+      nextPayable > 0 || savedPayments.length > 0 || expense.isPayable;
+    const paidCents = savedPayments.reduce((total, payment) => {
+      const amount = Number(payment.amount);
+      return total + (Number.isFinite(amount) ? Math.round(amount * 100) : 0);
+    }, 0);
+    const totalCost = hasPayableDebt
+      ? paidCents / 100
+      : Number(expense.totalCost) || 0;
+    const quantity = Number(expense.quantity);
+    const unitCost = hasPayableDebt
+      ? quantity > 0
+        ? Math.round((totalCost / quantity) * 100) / 100
+        : 0
+      : expense.unitCost;
+
     setExpenses((current) =>
       current.map((item) =>
         String(item.id) === String(expense.id)
@@ -331,6 +347,8 @@ export default function ExpensesPage() {
             payablePayments: savedPayments,
             payableAmount: nextPayable,
             isPayable: nextPayable > 0,
+            totalCost,
+            unitCost,
           }
           : item,
       ),

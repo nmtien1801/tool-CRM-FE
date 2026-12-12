@@ -10,6 +10,11 @@ import { useAuth } from "../context/AuthContext";
 import ApiDashboard from "../api/ApiDashboard";
 import { ECOSYSTEM_OPTIONS } from "./CRM";
 
+const BUSINESS_ECOSYSTEM_OPTIONS = [
+  ...ECOSYSTEM_OPTIONS,
+  { value: "CHUNG", label: "CHUNG" },
+];
+
 const money = (value) =>
   new Intl.NumberFormat("vi-VN", {
     style: "currency",
@@ -111,7 +116,7 @@ export default function BusinessReportPage() {
   }
 
   const ecosystemRows = report
-    ? ECOSYSTEM_OPTIONS.map(({ value, label }) => ({
+    ? BUSINESS_ECOSYSTEM_OPTIONS.map(({ value, label }) => ({
       ecosystem: value,
       label: label || value.replace("_", " "),
       ...report.ecosystems?.[value],
@@ -218,7 +223,7 @@ export default function BusinessReportPage() {
 
             <section>
               <h2 className="mb-3 text-sm font-bold text-slate-800">Kết quả riêng từng hệ sinh thái</h2>
-              <div className="grid gap-4 xl:grid-cols-2">
+              <div className="grid gap-4 xl:grid-cols-3">
                 {ecosystemRows.map((item) => (
                   <article key={item.ecosystem} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                     <h3 className="mb-4 font-bold text-slate-900">{item.label}</h3>
@@ -287,12 +292,13 @@ export default function BusinessReportPage() {
                 <p className="mt-1 text-xs text-slate-500">Số liệu trong khoảng ngày đã chọn, tính theo ngày thanh toán.</p>
               </div>
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[650px] text-left text-sm">
+                <table className="w-full min-w-[800px] text-left text-sm">
                   <thead className="bg-slate-50 text-xs font-semibold uppercase text-slate-500">
                     <tr>
                       <th className="px-4 py-3">Hạng mục</th>
                       <th className="px-4 py-3 text-right">CMIC STUDIO</th>
                       <th className="px-4 py-3 text-right">CMIC MEDIA</th>
+                      <th className="px-4 py-3 text-right">CHUNG</th>
                       <th className="px-4 py-3 text-right">Tổng</th>
                     </tr>
                   </thead>
@@ -302,6 +308,7 @@ export default function BusinessReportPage() {
                         <td className="px-4 py-3 font-medium text-slate-700">{row.category}</td>
                         <td className="px-4 py-3 text-right tabular-nums">{money(row.CMIC_STUDIO)}</td>
                         <td className="px-4 py-3 text-right tabular-nums">{money(row.CMIC_MEDIA)}</td>
+                        <td className="px-4 py-3 text-right tabular-nums">{money(row.CHUNG)}</td>
                         <td className="px-4 py-3 text-right font-semibold tabular-nums">{money(row.total)}</td>
                       </tr>
                     ))}
@@ -309,8 +316,9 @@ export default function BusinessReportPage() {
                   <tfoot className="bg-slate-50 font-bold">
                     <tr>
                       <td className="px-4 py-3">Tổng chi phí</td>
-                      <td className="px-4 py-3 text-right">{money(ecosystemRows[0]?.totalCost)}</td>
-                      <td className="px-4 py-3 text-right">{money(ecosystemRows[1]?.totalCost)}</td>
+                      <td className="px-4 py-3 text-right">{money(ecosystemRows.find((item) => item.ecosystem === "CMIC_STUDIO")?.totalCost)}</td>
+                      <td className="px-4 py-3 text-right">{money(ecosystemRows.find((item) => item.ecosystem === "CMIC_MEDIA")?.totalCost)}</td>
+                      <td className="px-4 py-3 text-right">{money(ecosystemRows.find((item) => item.ecosystem === "CHUNG")?.totalCost)}</td>
                       <td className="px-4 py-3 text-right">{money(overall.totalCost)}</td>
                     </tr>
                   </tfoot>
