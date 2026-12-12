@@ -175,6 +175,12 @@ export default function BusinessReportPage() {
                   tone="bg-amber-50 text-amber-600"
                 />
                 <MetricCard
+                  label="Chi phí quản lý chung"
+                  value={overall.managementCost}
+                  icon={CircleDollarSign}
+                  tone="bg-violet-50 text-violet-600"
+                />
+                <MetricCard
                   label="Lợi nhuận trước thuế"
                   value={overall.profitBeforeTax}
                   icon={BarChart3}
@@ -255,13 +261,8 @@ export default function BusinessReportPage() {
                         <dd className="mt-1 font-bold">{money(item.operatingCost)}</dd>
                       </div>
 
-                      {/* Hàng 3: 2 cột */}
-                      <div className="col-span-3 rounded-xl bg-slate-50 p-3">
-                        <dt className="text-xs text-slate-500">Chi phí quản lý chung</dt>
-                        <dd className="mt-1 font-bold">{money(item.managementCost)}</dd>
-                      </div>
-
-                      <div className="col-span-3 rounded-xl bg-slate-50 p-3">
+                      {/* Hàng 3: chi phí đầu tư */}
+                      <div className="col-span-6 rounded-xl bg-slate-50 p-3">
                         <dt className="text-xs text-slate-500">Chi phí đầu tư</dt>
                         <dd className="mt-1 font-bold">{money(item.unclassifiedCost)}</dd>
                       </div>

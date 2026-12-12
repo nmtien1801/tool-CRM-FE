@@ -29,10 +29,18 @@ const getDebtPayments = (history) =>
  * - open: boolean
  * - customer: object khách hàng
  * - history: giao dịch (purchase history) đang xem, luôn là bản mới nhất
+ * - receivableDays: số ngày từ ngày giao dịch đến ngày tất toán, hoặc null
  * - onClose: () => void
  * - onSavePayments: async (history, payments, nextDebt) => void  (throw Error nếu lỗi)
  */
-export default function DebtPaymentSheet({ open, customer, history, onClose, onSavePayments }) {
+export default function DebtPaymentSheet({
+  open,
+  customer,
+  history,
+  receivableDays,
+  onClose,
+  onSavePayments
+}) {
   const [form, setForm] = useState({ date: getTodayISODate(), amount: '' });
   const [error, setError] = useState('');
   const [isSaving, setIsSaving] = useState(false);
@@ -127,7 +135,7 @@ export default function DebtPaymentSheet({ open, customer, history, onClose, onS
         </div>
 
         {/* Tổng quan */}
-        <div className="grid grid-cols-2 gap-3 px-5 py-4 border-b border-slate-100">
+        <div className="grid grid-cols-3 gap-3 px-5 py-4 border-b border-slate-100">
           <div className="rounded-xl border border-emerald-100 bg-emerald-50 p-3">
             <p className="text-[10px] font-bold text-emerald-700 uppercase">Đã thu</p>
             <p className="text-base font-bold text-emerald-700">{formatVND(collected)} đ</p>
@@ -135,6 +143,16 @@ export default function DebtPaymentSheet({ open, customer, history, onClose, onS
           <div className="rounded-xl border border-rose-100 bg-rose-50 p-3">
             <p className="text-[10px] font-bold text-rose-700 uppercase">Còn phải thu</p>
             <p className="text-base font-bold text-rose-700">{formatVND(remaining)} đ</p>
+          </div>
+          <div className="rounded-xl border border-sky-100 bg-sky-50 p-3">
+            <p className="text-[10px] font-bold text-sky-700 uppercase">Số ngày thu hồi</p>
+            <p className="text-base font-bold text-sky-700">
+              {remaining > 0
+                ? 'Chưa thu đủ'
+                : receivableDays == null
+                  ? '---'
+                  : `${receivableDays} ngày`}
+            </p>
           </div>
         </div>
 
