@@ -408,7 +408,9 @@ export default function CRMSystem() {
       return null;
     }
 
-    return (finalPaymentTimestamp - transactionTimestamp) / 86400000;
+    // Số ngày = ngày thu cuối cùng - ngày giao dịch + 1
+    const days = (finalPaymentTimestamp - transactionTimestamp) / 86400000;
+    return days >= 0 ? days + 1 : null;
   };
 
   const countPurchaseHistories = (histories) =>

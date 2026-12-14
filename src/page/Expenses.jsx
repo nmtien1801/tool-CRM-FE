@@ -79,6 +79,21 @@ const money = (value) => {
 const dateLabel = (value) =>
   value ? new Date(`${value}T00:00:00`).toLocaleDateString("vi-VN") : "—";
 
+// Số ngày = ngày trả cuối cùng - ngày nhập hàng + 1.
+// Trả về null nếu còn nợ hoặc thiếu / sai ngày.
+const getPayableDays = ({ payableAmount, purchaseDate, paymentDate, payments = [] }) => {
+  if (Number(payableAmount) > 0) return null;
+
+  const toDay = (value) => String(value || "").slice(0, 10);
+  const paidDates = payments.map((payment) => toDay(payment?.date)).filter(Boolean);
+  // Không có lịch sử trả nợ thì dùng "Ngày trả tiền"
+  const lastPaid = paidDates.sort().at(-1) || toDay(paymentDate);
+
+  const days =
+    (Date.parse(lastPaid) - Date.parse(toDay(purchaseDate))) / 86400000;
+  return Number.isFinite(days) && days >= 0 ? days + 1 : null;
+};
+
 function ExpenseField({ label, children, className = "", action = null }) {
   return (
     <div className={`block ${className}`}>
@@ -198,6 +213,12 @@ export default function ExpensesPage() {
 
   const estimatedTotal = (Number(form.unitCost) || 0) * (Number(form.quantity) || 0);
 
+  const editingExpense = expenses.find((item) => item.id === editingId);
+  const formPayableDays = getPayableDays({
+    ...form,
+    payments: editingExpense ? getPayablePayments(editingExpense) : [],
+  });
+
   const resetForm = () => {
     setEditingId(null);
     setForm({ ...EMPTY_FORM });
@@ -248,7 +269,7 @@ export default function ExpensesPage() {
         unitCost: Number(form.unitCost),
         quantity: Number(form.quantity),
         payableAmount: payableVal,
-        payableDays: form.payableDays === "" ? 0 : Number(form.payableDays),
+        payableDays: formPayableDays ?? 0,
         isPayable: payableVal > 0,
       };
       const response = editingId
@@ -498,13 +519,10 @@ export default function ExpensesPage() {
 
               <ExpenseField label="Số ngày tất toán công nợ">
                 <input
-                  type="number"
-                  min="0"
-                  step="1"
-                  value={form.payableDays}
-                  onChange={(event) => setForm({ ...form, payableDays: event.target.value })}
-                  placeholder="0"
-                  className={inputClass}
+                  readOnly
+                  value={formPayableDays ?? ""}
+                  placeholder="Tự động tính"
+                  className={`${inputClass} bg-slate-50`}
                 />
               </ExpenseField>
 
@@ -761,7 +779,12 @@ export default function ExpensesPage() {
                         <td className="px-4 py-3.5">{dateLabel(expense.purchaseDate)}</td>
                         <td className="px-4 py-3.5">{dateLabel(expense.paymentDate)}</td>
                         <td className="px-4 py-3.5 text-right tabular-nums">
-                          {Number(expense.payableDays) || 0}
+                          {payableAmount > 0
+                            ? "Chưa trả đủ"
+                            : getPayableDays({
+                              ...expense,
+                              payments: getPayablePayments(expense),
+                            }) ?? "—"}
                         </td>
                         <td className="px-4 py-3.5 text-right tabular-nums">
                           {money(expense.unitCost)}
